@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Inspect agentic websites, build a local directory and try real browser-to-browser agent composition.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:* http://[::1]:*; frame-src 'self' https: http://127.0.0.1:* http://localhost:* http://[::1]:*; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Handshake — Open Agentic Web</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="logo" href="./"><span class="mark" aria-hidden="true"></span>Handshake</a>
+    <nav aria-label="Main navigation"><a href="#scan">Verify</a><a href="#directory">Directory</a><a href="#peers">Peer calls</a></nav>
+    <button type="button" id="open-settings" class="secondary settings-open">Model settings</button>
+  </header>
+  <main id="main" class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div>
+        <p class="eyebrow"><span class="signal"></span> OPEN AGENTIC WEB <span>/</span> MVP PROFILE 0.3</p>
+        <h1 id="hero-title">Know who your<br class="desktop-break"> agents call<span>.</span></h1>
+        <p class="lede">Check what an agentic website publishes, see what its agents can do, and try a real call from your browser.</p>
+      </div>
+      <div class="diagram" aria-hidden="true">
+        <div class="diagram-label"><span>NETWORK MAP</span><span>LOCAL RUNTIME</span></div>
+        <div class="nodes">
+          <div class="node primary-node"><span class="mark"></span><strong>Handshake</strong></div>
+          <div class="wire"><i></i><i></i></div>
+          <div class="branches"><div class="node"><span class="signal"></span> Field Units</div><div class="node"><span class="signal"></span> Batch Kitchen</div></div>
+        </div>
+        <div class="diagram-caption">Published JSON <span>→</span> Browser execution</div>
+      </div>
+    </section>
+
+    <section id="scan" class="section" aria-labelledby="scan-title">
+      <div class="section-heading"><div><p class="eyebrow">VALIDATOR + INSPECTOR</p><h2 id="scan-title">Verify an agent site</h2></div><a class="spec-link" href="https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md">MVP specification ↗</a></div>
+      <div class="workspace">
+        <article class="panel input-panel">
+          <div class="switcher" aria-label="Input method"><button type="button" class="switch" id="mode-url" aria-pressed="true">Site URL</button><button type="button" class="switch" id="mode-paste" aria-pressed="false">Paste JSON</button></div>
+          <form id="url-form">
+            <label for="site-url">Website or agent artifact URL</label>
+            <input id="site-url" type="url" required maxlength="2048" placeholder="https://example.org/agents/" aria-describedby="url-help">
+            <p id="url-help" class="help">Use a site base, exact peer URL, or JSON file. If CORS blocks access, switch to Paste JSON.</p>
+            <button>Verify site</button>
+          </form>
+          <form id="paste-form" hidden>
+            <label for="input-json">Published JSON</label>
+            <textarea id="input-json" rows="7" required placeholder='{ "metadata": { "description": "…" }, "tools": [ … ] }'></textarea>
+            <label for="paste-base">Site base URL (optional)</label>
+            <input id="paste-base" type="url" maxlength="2048" placeholder="https://example.org/agents/">
+            <p class="help">Paste a manifest, resolved network, or bundle. Add a site base to save a valid bundle in your directory.</p>
+            <button>Verify JSON</button>
+          </form>
+          <div class="examples"><span>Try a demo</span><button type="button" class="chip" data-scan="unit">Field Units</button><button type="button" class="chip" data-scan="recipe">Batch Kitchen</button></div>
+          <p id="scan-status" class="status" role="status"></p>
+        </article>
+        <article class="panel report-panel" aria-labelledby="report-title">
+          <header class="report-header"><h3 id="report-title">Conformance report</h3><span class="badge" id="report-badge">Awaiting input</span></header>
+          <div id="report-empty" class="empty-report"><div aria-hidden="true" class="report-icon"><i></i><i></i><i></i></div><p>Verify a site to see its score, findings and published capabilities.</p></div>
+          <div id="report-content" hidden></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="directory" class="section" aria-labelledby="dir-title">
+      <div class="section-heading"><div><p class="eyebrow">DIRECTORY</p><h2 id="dir-title">Find a capability</h2></div><span class="badge" id="record-count">0 saved</span></div>
+      <div class="panel">
+        <form id="search-form"><label for="search">Which site can do what you need?</label><div class="search-row"><input id="search" maxlength="500" placeholder="e.g. convert miles to kilometers"><button>Search directory</button><button type="button" id="ask-model" class="secondary">Ask model</button></div></form>
+        <p id="directory-status" class="status" role="status"></p>
+        <div id="directory-results" class="directory-results"></div>
+        <div class="buttons directory-footer"><p class="help">Saved sites stay in this browser. Export a JSON copy to share.</p><button class="secondary" type="button" id="export">Export JSON</button></div>
+      </div>
+    </section>
+
+    <section id="peers" class="section" aria-labelledby="peer-title">
+      <div class="section-heading"><div><p class="eyebrow">HANDSHAKE AGENT</p><h2 id="peer-title">Make a peer call</h2></div><span class="badge">Two keyless demos</span></div>
+      <div class="workspace">
+        <article class="panel">
+          <div class="examples peer-examples"><button class="chip" type="button" data-peer="unit" aria-pressed="true">Field Units</button><button class="chip" type="button" data-peer="recipe" aria-pressed="false">Batch Kitchen</button><button class="chip" type="button" data-peer="custom" aria-pressed="false">Custom peer</button></div>
+          <form id="peer-form">
+            <label for="peer-url">Exact peer network URL</label><input id="peer-url" type="url" maxlength="2048" required>
+            <label for="peer-args">Invocation arguments (JSON)</label><textarea id="peer-args" rows="6" required></textarea>
+            <button>Run peer agent</button>
+          </form>
+          <p id="peer-status" class="status" role="status"></p>
+        </article>
+        <article class="panel report-panel" aria-labelledby="receipt-title">
+          <header class="report-header"><h3 id="receipt-title">Call receipt</h3><span class="badge" id="peer-badge">Ready</span></header>
+          <pre id="peer-output">Choose a demo or enter a published network URL. Run the peer and approve any requested read action.</pre>
+          <ol id="peer-trace" class="trace" aria-label="Call trace"></ol>
+          <div class="demo-links"><a href="demo-sites/unit-converter/">Open Field Units</a><a href="demo-sites/recipe-scaler/">Open Batch Kitchen</a></div>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="shell footer"><span>Handshake · Open Agentic Web Challenge</span><div><a href="agent-manifest.json">Manifest</a><a href="handshake.network.json">Network JSON</a><a href="links.json">Peer links</a></div></footer>
+
+  <dialog id="approval" aria-labelledby="approval-title">
+    <h2 id="approval-title" tabindex="-1" autofocus>Approve contact</h2>
+    <p id="approval-text"></p><pre id="approval-args" hidden></pre>
+    <form method="dialog" class="buttons"><button class="secondary" value="decline">Decline</button><button value="approve" id="approve-label">Approve</button></form>
+  </dialog>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <h2 id="settings-title">Model settings</h2>
+    <p class="help">Optional for semantic directory search and model-driven peers. Query, candidate summaries and peer prompts go to the selected provider. The key is kept in this tab's session storage and sent only to that provider.</p>
+    <form id="settings-form">
+      <label for="provider-kind">Provider type</label><select id="provider-kind"><option value="openai">OpenAI-compatible</option><option value="ollama">Local Ollama</option></select>
+      <label for="provider-base">Provider base URL</label><input id="provider-base" type="url" maxlength="500" required>
+      <label for="model">Model ID</label><input id="model" maxlength="200" required>
+      <div id="key-field"><label for="key">API key</label><input id="key" type="password" autocomplete="off" maxlength="2048"></div>
+      <p id="settings-status" class="status" role="status"></p>
+      <div class="buttons"><button>Save for this tab</button><button class="secondary" type="button" id="clear-settings">Clear</button><button class="secondary" type="button" id="close-settings">Close</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

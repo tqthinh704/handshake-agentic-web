@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en" data-network="unit_converter">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field Units | Handshake peer</title>
+<link rel="stylesheet" href="../../styles.css"><script type="module" src="../demo.mjs"></script></head>
+<body><header class="top"><a class="logo" href="../../">Handshake</a><span>Demo peer</span></header>
+<main class="shell demo"><h1>Field Units</h1><p class="lede">Convert lengths between metric and imperial units, including miles and kilometers.</p>
+<section class="panel"><h2>Run the agent</h2><form id="demo-form"><label for="args">Arguments as JSON</label><textarea id="args" rows="7" required>{
+  "value": 5,
+  "from": "mi",
+  "to": "km"
+}</textarea>
+<div class="buttons"><button>Run locally</button><button type="button" class="secondary" id="verify-demo">Call Handshake validator</button></div></form><pre id="demo-result" aria-live="polite">Results appear here.</pre></section>
+<p><a href="agent-manifest.json">Manifest</a> · <a href="unit_converter.network.json">Network JSON</a> · <a href="../../#peers">Back to the call lab</a></p></main></body></html>

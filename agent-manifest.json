@@ -1,0 +1,55 @@
+{
+  "brand": "Handshake",
+  "owner": "Handshake project · Open Agentic Web Challenge",
+  "rate_limits": "One active page operation; a 90-second deadline and bounded calls per operation.",
+  "networks": [
+    {
+      "name": "handshake",
+      "front_man": "validator",
+      "hocon": "./handshake.network.json",
+      "description": "Validate and inspect agentic websites, discover saved capabilities, and call peer agents from the browser.",
+      "tags": [
+        "validation",
+        "directory",
+        "agent discovery"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.openai.com/v1",
+    "model": "gpt-4.1-mini",
+    "default_mode": "deterministic",
+    "mock": false
+  },
+  "peer_policy": {
+    "mode": "open",
+    "deny_origins": []
+  },
+  "allowed_peers": [],
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "direct_byok": true
+  },
+  "actions": {
+    "version": 1,
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "validate_network",
+      "validate_publication",
+      "inspect_publication",
+      "search_directory",
+      "call_peer"
+    ]
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "handshake",
+        "front_man": "validator",
+        "url": "handshake"
+      }
+    ]
+  }
+}

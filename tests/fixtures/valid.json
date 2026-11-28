@@ -1,0 +1,71 @@
+{
+  "manifest": {
+    "brand": "Fixture",
+    "networks": [
+      {
+        "name": "test",
+        "front_man": "front",
+        "hocon": "test.network.json"
+      }
+    ],
+    "llm_router": {
+      "base_url": "https://provider.example/v1"
+    },
+    "peer_policy": "closed",
+    "allowed_peers": [
+      "https://peer.example"
+    ],
+    "owner": "Example",
+    "rate_limits": "10 per minute"
+  },
+  "definitions": {
+    "test": {
+      "metadata": {
+        "description": "A fixture network"
+      },
+      "tools": [
+        {
+          "name": "front",
+          "function": {
+            "description": "Find services",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "request": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "request"
+              ]
+            }
+          },
+          "instructions": "Delegate the request.",
+          "tools": [
+            "local",
+            "peer"
+          ]
+        },
+        {
+          "name": "local",
+          "function": {
+            "description": "Help visitors",
+            "parameters": {
+              "type": "object"
+            }
+          },
+          "instructions": "Answer help questions.",
+          "tools": []
+        }
+      ]
+    }
+  },
+  "links": {
+    "version": 1,
+    "networks": {
+      "test": {
+        "peer": "https://peer.example/tools/thing"
+      }
+    }
+  }
+}

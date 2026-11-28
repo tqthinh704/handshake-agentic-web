@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en" data-network="recipe_scaler">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Batch Kitchen | Handshake peer</title>
+<link rel="stylesheet" href="../../styles.css"><script type="module" src="../demo.mjs"></script></head>
+<body><header class="top"><a class="logo" href="../../">Handshake</a><span>Demo peer</span></header>
+<main class="shell demo"><h1>Batch Kitchen</h1><p class="lede">Scale an ingredient amount when changing the number of recipe servings.</p>
+<section class="panel"><h2>Run the agent</h2><form id="demo-form"><label for="args">Arguments as JSON</label><textarea id="args" rows="7" required>{
+  "ingredient": "flour (g)",
+  "amount": 250,
+  "originalServings": 4,
+  "targetServings": 10
+}</textarea>
+<div class="buttons"><button>Run locally</button><button type="button" class="secondary" id="verify-demo">Call Handshake validator</button></div></form><pre id="demo-result" aria-live="polite">Results appear here.</pre></section>
+<p><a href="agent-manifest.json">Manifest</a> · <a href="recipe_scaler.network.json">Network JSON</a> · <a href="../../#peers">Back to the call lab</a></p></main></body></html>

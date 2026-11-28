@@ -1,0 +1,30 @@
+{
+  "manifest": {
+    "networks": [
+      {
+        "name": "bad",
+        "front_man": "absent",
+        "hocon": "file:///test.hocon"
+      }
+    ],
+    "peer_policy": "anything"
+  },
+  "definitions": {
+    "bad": {
+      "tools": [
+        {
+          "name": "broken",
+          "function": {
+            "description": "demo",
+            "parameters": {
+              "type": "bogus"
+            }
+          },
+          "tools": [
+            "missing"
+          ]
+        }
+      ]
+    }
+  }
+}

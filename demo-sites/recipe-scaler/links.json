@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "networks": {
+    "recipe_scaler": {
+      "handshake_validator": "../../handshake"
+    }
+  }
+}

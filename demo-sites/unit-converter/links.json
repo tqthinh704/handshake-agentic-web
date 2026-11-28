@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "networks": {
+    "unit_converter": {
+      "handshake_validator": "../../handshake"
+    }
+  }
+}

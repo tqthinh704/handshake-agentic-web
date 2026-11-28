@@ -1,0 +1,52 @@
+{
+  "brand": "Batch Kitchen",
+  "owner": "Handshake project · Open Agentic Web Challenge",
+  "rate_limits": "One active page operation; a 90-second deadline and bounded calls per operation.",
+  "networks": [
+    {
+      "name": "recipe_scaler",
+      "front_man": "recipe_scaler",
+      "hocon": "./recipe_scaler.network.json",
+      "description": "Scale an ingredient amount when changing the number of recipe servings.",
+      "tags": [
+        "recipe",
+        "cooking",
+        "ingredients",
+        "servings"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.openai.com/v1",
+    "model": "gpt-4.1-mini",
+    "default_mode": "deterministic",
+    "mock": false
+  },
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": []
+  },
+  "allowed_peers": [],
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "direct_byok": true
+  },
+  "actions": {
+    "version": 1,
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "scale_recipe"
+    ]
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "recipe_scaler",
+        "front_man": "recipe_scaler",
+        "url": "recipe_scaler"
+      }
+    ]
+  }
+}

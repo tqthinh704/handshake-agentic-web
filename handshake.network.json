@@ -1,0 +1,148 @@
+{
+  "metadata": {
+    "description": "Validate and inspect agentic websites, discover saved capabilities, and call peer agents from the browser.",
+    "tags": [
+      "trust",
+      "conformance"
+    ]
+  },
+  "llm_config": {
+    "model_name": "gpt-4.1-mini"
+  },
+  "max_steps": 6,
+  "tools": [
+    {
+      "name": "validator",
+      "function": {
+        "description": "Validate pasted Open Agentic Web JSON and return a cited report and score.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 524288
+            }
+          },
+          "required": [
+            "request"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "instructions": "Call website_validate_network with the exact JSON request. Return the actual findings. The site also offers an inspector, a local directory and peer calls.",
+      "tools": [
+        "inspector",
+        "directory",
+        "handshake"
+      ],
+      "x-handshake-action": "website_validate_network",
+      "output_schema": {
+        "type": "object"
+      },
+      "x-handshake-actions": [
+        "website_validate_network",
+        "website_validate_publication"
+      ]
+    },
+    {
+      "name": "inspector",
+      "function": {
+        "description": "Explain published agents and flag payment, messaging and broad tool capabilities.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "instructions": "Use website_inspect_publication and describe the returned evidence.",
+      "tools": [],
+      "x-handshake-action": "website_inspect_publication",
+      "output_schema": {
+        "type": "object"
+      },
+      "x-handshake-actions": [
+        "website_inspect_publication"
+      ]
+    },
+    {
+      "name": "directory",
+      "function": {
+        "description": "Find sites in the visitor's local index by capability.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "instructions": "Call website_search_directory and only offer saved entries.",
+      "tools": [],
+      "x-handshake-action": "website_search_directory",
+      "output_schema": {
+        "type": "array"
+      },
+      "x-handshake-actions": [
+        "website_search_directory"
+      ]
+    },
+    {
+      "name": "handshake",
+      "function": {
+        "description": "Run a named peer network in this browser with the visitor's approval.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "arguments": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "target",
+            "arguments"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "instructions": "Use the declared unit or recipe peer for a demo, or use website_call_peer on the exact visitor-selected network URL with explicit arguments.",
+      "tools": [
+        "unit_demo",
+        "recipe_demo"
+      ],
+      "x-handshake-action": "website_call_peer",
+      "x-handshake-actions": [
+        "website_call_peer"
+      ]
+    }
+  ],
+  "link_slots": {
+    "unit_demo": {
+      "description": "Published demo peer link"
+    },
+    "recipe_demo": {
+      "description": "Published demo peer link"
+    }
+  }
+}

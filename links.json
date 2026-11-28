@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "networks": {
+    "handshake": {
+      "unit_demo": "./demo-sites/unit-converter/unit_converter",
+      "recipe_demo": "./demo-sites/recipe-scaler/recipe_scaler"
+    }
+  }
+}
