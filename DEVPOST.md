@@ -11,7 +11,7 @@ A human can browse a site before deciding whether to use it. An agent needs an e
 
 Paste a site URL and Handshake checks its Open Agentic Web publication against the MVP profile. Findings show the affected JSON path and the spec section behind it. The Inspector explains the available agents and surfaces declarations worth reviewing, such as payment and messaging capabilities. Save validated sites to a local, searchable directory and export it as JSON.
 
-The peer lab loads and runs two published networks, Field Units and Batch Kitchen. The call receipt shows the resolved network, agent and reviewed action. The demo pages can call Handshake’s published Validator. The verifier and demo calls are deterministic. An optional user-selected model adds semantic directory search and can drive compatible peer agents.
+The peer lab loads and runs three published networks, Field Units, Batch Kitchen and Trail Planner. Trail Planner totals two trail legs and delegates the unit conversion to Field Units. The call receipt shows each resolved network, agent and reviewed action. The demo pages can call Handshake’s published Validator. The verifier and demo calls are deterministic. An optional user-selected model adds semantic directory search and can drive compatible peer agents.
 
 ## How we built it
 
@@ -23,11 +23,11 @@ Browsers control which sites can read cross-origin files. We added a paste path 
 
 ## Accomplishments
 
-The same runtime runs the Handshake graph and both demo graphs. The Node test suite covers malformed publications, exact peer selection, denied contacts and provider credential scoping. The MIT-licensed checker, fixtures and demo networks are available for other publishers to reuse.
+The same runtime runs the Handshake graph and all three demo graphs. The Node test suite covers malformed publications, exact peer selection, denied contacts, multi-hop approvals and provider credential scoping. The MIT-licensed checker, fixtures and demo networks are available for other publishers to reuse.
 
 ## What's next
 
-Exercise more independent runtimes and track changes to a site’s capabilities over time. Explore publisher identity and evidence of capability provenance with community registries.
+Exercise more independent runtimes, including callers that use a model to perform the same delegation shown by Trail Planner’s keyless route. Track changes to a site’s capabilities over time and explore publisher identity and evidence of capability provenance with community registries.
 
 ## Submission assets
 

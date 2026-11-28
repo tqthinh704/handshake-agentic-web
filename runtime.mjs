@@ -64,6 +64,11 @@ export async function runNetwork(bundle, entryName, args, ctx, { local = null, r
   if (net.tools.some(agent => agent.coded_tool || agent.tool_class)) throw new Error("Executable tool definitions are unavailable in this runtime.");
   const start = ctx.cleanup.length;
   let remoteActions;
+  function boundPeer(reference) {
+    const bindings = bundle.links?.networks?.[entryName];
+    return own(bindings, reference) ? publicUrl(bindings[reference], bundle.base).href : undefined;
+  }
+
   async function resolveTools(agent) {
     const result = [];
     const references = [...new Set([...list(agent.tools), ...list(agent["x-handshake-actions"])])].slice(0, 24);
@@ -90,8 +95,7 @@ export async function runNetwork(bundle, entryName, args, ctx, { local = null, r
         result.push(...discovered);
         continue;
       }
-      const bindings = bundle.links?.networks?.[entryName];
-      const resolved = own(bindings, reference) ? publicUrl(bindings[reference], bundle.base).href : reference;
+      const resolved = boundPeer(reference) ?? reference;
       if (typeof resolved !== "string" || !/^https?:\/\//iu.test(resolved)) continue;
       result.push({
         description: "Delegate a request to peer network " + resolved,
@@ -110,13 +114,25 @@ export async function runNetwork(bundle, entryName, args, ctx, { local = null, r
     let tools;
     if (deterministic) {
       if (![...list(agent.tools), ...list(agent["x-handshake-actions"])].includes(deterministic) || !deterministic.startsWith("website_")) throw new Error("The deterministic action is outside the agent's declared tools.");
+      const forward = reviewedAction ? undefined : agent["x-handshake-forward-to"];
+      let target;
+      if (forward !== undefined) {
+        if (typeof forward !== "string" || forward.startsWith("website_") || agents.has(forward) ||
+          !list(agent.tools).includes(forward)) throw new Error("The forwarding peer must be a declared tool.");
+        target = boundPeer(forward);
+        if (!target) throw new Error("The forwarding peer must have a published binding.");
+      }
       // Resolve only this action when dispatch is explicit.
       tools = await resolveTools({ tools: [deterministic] });
       const tool = tools[0];
       if (!tool) throw new Error("Declared read action is unavailable.");
       assertInput(tool.schema, input);
       ctx.trace("Action", deterministic);
-      const result = await tool.invoke(input);
+      let result = await tool.invoke(input);
+      if (target) {
+        ctx.trace("Forward to peer", target);
+        result = await callNetworkPeer(bundle, target, result, ctx, nextPath);
+      }
       const output = agent.output_schema ?? agent.function.returns;
       if (output !== undefined) assertInput(output, result, "agent output");
       return result;

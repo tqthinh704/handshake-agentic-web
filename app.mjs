@@ -12,7 +12,8 @@ const STORAGE = "handshake.directory.v1";
 const SETTINGS = "handshake.provider.v1";
 const examples = {
   unit: { folder: "demo-sites/unit-converter/", name: "unit_converter", args: { value: 5, from: "mi", to: "km" } },
-  recipe: { folder: "demo-sites/recipe-scaler/", name: "recipe_scaler", args: { ingredient: "flour (g)", amount: 250, originalServings: 4, targetServings: 10 } }
+  recipe: { folder: "demo-sites/recipe-scaler/", name: "recipe_scaler", args: { ingredient: "flour (g)", amount: 250, originalServings: 4, targetServings: 10 } },
+  trail: { folder: "demo-sites/trail-planner/", name: "trail_planner", args: { outboundMiles: 2, returnMiles: 3 } }
 };
 
 function readStorage(access, key, fallback) {
@@ -52,16 +53,15 @@ async function getLocal(ctx) {
   return ownBundle;
 }
 
-function setMode(paste, focus = false) {
+function setMode(paste) {
   $("url-form").hidden = paste;
   $("paste-form").hidden = !paste;
   $("mode-url").setAttribute("aria-pressed", String(!paste));
   $("mode-paste").setAttribute("aria-pressed", String(paste));
-  if (focus) $(paste ? "input-json" : "site-url").focus();
 }
 
-$("mode-url").onclick = () => setMode(false, true);
-$("mode-paste").onclick = () => setMode(true, true);
+$("mode-url").onclick = () => setMode(false);
+$("mode-paste").onclick = () => setMode(true);
 
 function renderReport(bundle, report, inspection) {
   $("report-empty").hidden = true;
@@ -113,16 +113,22 @@ function renderReport(bundle, report, inspection) {
     const save = element("button", "Save to directory");
     save.type = "button";
     save.onclick = () => {
+      if (save.getAttribute("aria-disabled") === "true") return;
       const id = bundle.selected ? entryUrl(bundle.base, { name: bundle.selected }) : bundle.base;
       const updated = [{ id, label: inspection.label, networks: inspection.networks, risks: inspection.risks, score: report.score, source: report.source, checkedAt: new Date().toISOString() },
         ...records.filter(record => record.id !== id)].slice(0, 100);
-      if (persist(updated)) {
-        save.disabled = true;
+      if (persist(updated, "scan-status")) {
+        save.setAttribute("aria-disabled", "true");
         save.textContent = "Saved to directory";
+        status("scan-status", inspection.label + " saved to directory.");
       }
     };
     area.append(save);
   }
+}
+
+function verificationStatus(report) {
+  status("scan-status", `Score ${report.score} out of 100. Errors: ${report.errors}. Warnings: ${report.warnings}.`);
 }
 
 function check(value, live, pastedBase = "") {
@@ -139,6 +145,7 @@ function check(value, live, pastedBase = "") {
       const report = await runNetwork(localBundle, "handshake", { request: value }, ctx, { local: actions, action: "website_validate_publication" });
       const inspection = await runNetwork(localBundle, "handshake", { target: value }, ctx, { local: actions, route: "inspector" });
       renderReport(bundle, report, inspection);
+      verificationStatus(report);
     } else {
       if (pastedBase) {
         const url = publicUrl(pastedBase);
@@ -152,8 +159,8 @@ function check(value, live, pastedBase = "") {
       }
       const { report, inspection } = await runNetwork(localBundle, "handshake", { request: value }, ctx, { local: actions });
       renderReport(bundle, report, inspection);
+      verificationStatus(report);
     }
-    status("scan-status", "Verification complete.");
   });
 }
 
@@ -166,9 +173,9 @@ for (const button of document.querySelectorAll("[data-scan]")) button.onclick = 
   check(url, true);
 };
 
-function persist(updated) {
+function persist(updated, statusId = "directory-status") {
   try { localStorage.setItem(STORAGE, JSON.stringify(updated)); }
-  catch { status("directory-status", "This browser could not save the directory.", true); return false; }
+  catch { status(statusId, "This browser could not save the directory.", true); return false; }
   records = updated;
   $("search").value = "";
   renderDirectory(records);
@@ -194,6 +201,7 @@ function renderDirectory(items) {
       if (net.address) {
         const prepare = element("button", "Use in peer lab", "chip");
         prepare.type = "button";
+        prepare.setAttribute("aria-label", "Use in peer lab: " + record.label + ", " + net.name);
         prepare.onclick = () => { choosePeer("custom", net.address); $("peer-url").focus(); };
         card.append(prepare, " ");
       }
@@ -201,7 +209,12 @@ function renderDirectory(items) {
     const remove = element("button", "Remove", "chip");
     remove.type = "button";
     remove.setAttribute("aria-label", "Remove " + record.label);
-    remove.onclick = () => { if (persist(records.filter(item => item.id !== record.id))) $("search").focus(); };
+    remove.onclick = () => {
+      if (persist(records.filter(item => item.id !== record.id))) {
+        $("search").focus();
+        status("directory-status", record.label + " removed from the directory.");
+      }
+    };
     card.append(remove);
     output.append(card);
   }
@@ -253,6 +266,8 @@ $("peer-form").onsubmit = event => {
   const raw = $("peer-args").value;
   work("peer-status", "Running peer…", async ctx => {
     $("peer-trace").replaceChildren();
+    $("peer-details").hidden = true;
+    $("peer-details").open = true;
     $("peer-badge").textContent = "Running";
     $("peer-output").textContent = "";
     if (raw.length > 524288) throw new Error("Invocation arguments exceed 512 KiB.");
@@ -265,8 +280,11 @@ $("peer-form").onsubmit = event => {
       { local: localActions(() => records, null, invoke), route: "handshake" });
     $("peer-output").textContent = typeof result === "string" ? result : JSON.stringify(result, null, 2);
     $("peer-badge").textContent = "Result returned";
-    status("peer-status", "Peer execution complete.");
-  }, (step, detail) => $("peer-trace").append(element("li", step + " · " + detail)));
+    status("peer-status", "Peer execution complete. The result is in the call receipt.");
+  }, (step, detail) => {
+    $("peer-details").hidden = false;
+    $("peer-trace").append(element("li", step + " · " + detail));
+  });
 };
 
 function renderSettings() {

@@ -2,9 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { localActions } from "../actions.mjs";
 import { serveBridge } from "../bridge.mjs";
 import { loadPeer } from "../publication.mjs";
-import { callNetworkPeer, operation } from "../runtime.mjs";
+import { callNetworkPeer, operation, runNetwork } from "../runtime.mjs";
 
 const site = new URL("../", import.meta.url);
 const host = "https://caller.example";
@@ -52,7 +53,8 @@ function frameEnvironment(actions, callback) {
         };
         child.parent = parentRef;
         globalThis.window = child;
-        try { serveBridge(actions); } finally { globalThis.window = caller; }
+        try { serveBridge(typeof actions === "function" ? actions(frame.src) : actions); }
+        finally { globalThis.window = caller; }
       }
     }
   };
@@ -71,7 +73,10 @@ async function setup(callerAddress, options = {}) {
     settings: { kind: "openai", base: "https://router.example/v1", key: "fixture-secret", model: "fixture" },
     consent: async (origin, purpose) => { events.push(["approval", origin, purpose]); return true; },
     trace: (step, detail) => events.push([step, detail]),
-    review: async (...args) => { review.push(args); return options.approve ?? true; }
+    review: async (...args) => {
+      review.push(args);
+      return typeof options.approve === "function" ? options.approve(...args) : options.approve ?? true;
+    }
   });
   const caller = await loadPeer(callerAddress, ctx);
   files.length = 0;
@@ -98,6 +103,67 @@ for (const [folder, name, action, args, result] of demos) {
   });
 }
 
+const trailBase = peerHost + "/demo-sites/trail-planner/";
+const fieldBase = peerHost + "/demo-sites/unit-converter/";
+const trailArgs = { outboundMiles: 2, returnMiles: 3 };
+const conversionArgs = { value: 5, from: "mi", to: "km" };
+function trailBridges(url) {
+  if (url === trailBase + "bridge/action-bridge.html") return ["sum_trail_legs"];
+  assert.equal(url, fieldBase + "bridge/action-bridge.html");
+  return ["convert_units"];
+}
+
+test("Handshake calls Trail Planner, which forwards the two-leg total to Field Units without a model", async () => {
+  const { caller, ctx, files, review, events } = await setup(host + "/handshake");
+  delete ctx.settings;
+  const trail = new URL(caller.links.networks.handshake.trail_demo, caller.base);
+  trail.host = new URL(peerHost).host;
+  assert.equal(trail.href, trailBase + "trail_planner");
+  const dispatch = (target, args, context) => callNetworkPeer(caller, target, args, context, [caller.base + "::handshake"]);
+  const result = await frameEnvironment(trailBridges, () => runNetwork(caller, "handshake",
+    { target: trail.href, arguments: trailArgs }, ctx, { local: localActions(() => [], null, dispatch), route: "handshake" }));
+  assert.deepEqual(result, { value: 8.04672, unit: "km" });
+  assert.deepEqual(files, [
+    trailBase + manifestName, trailBase + "links.json", trailBase + "trail_planner.network.json",
+    fieldBase + manifestName, fieldBase + "links.json", fieldBase + "unit_converter.network.json"
+  ]);
+  assert.deepEqual(review, [
+    [peerHost, "sum_trail_legs", trailArgs],
+    [peerHost, "convert_units", conversionArgs]
+  ]);
+  assert.deepEqual(events.filter(([step]) => step === "Exact peer resolved"), [
+    ["Exact peer resolved", trail.href],
+    ["Exact peer resolved", fieldBase + "unit_converter"]
+  ]);
+  assert.deepEqual(events.filter(([step]) => step === "Agent").map(([, agent]) => agent),
+    ["handshake", "trail_planner", "unit_converter"]);
+  assert.equal(ctx.cleanup.length, 0);
+});
+
+test("declining the second hop stops Trail Planner and releases both bridges", async () => {
+  const { caller, ctx, review } = await setup(host + "/handshake", { approve: (_, action) => action === "sum_trail_legs" });
+  await frameEnvironment(trailBridges, () => assert.rejects(callNetworkPeer(caller,
+    trailBase + "trail_planner", trailArgs, ctx), /Read action declined/));
+  assert.deepEqual(review.map(([, action]) => action), ["sum_trail_legs", "convert_units"]);
+  assert.equal(ctx.cleanup.length, 0);
+});
+
+test("Trail Planner rejects a forwarding target outside its closed peer policy before contact", async () => {
+  const { caller, ctx, files, review } = await setup(host + "/handshake");
+  const fetch = ctx.fetch;
+  ctx.fetch = async (url, init) => {
+    if (url === trailBase + "links.json") {
+      return Response.json({ version: 1, networks: { trail_planner: { field_units: "https://other.example/unit_converter" } } });
+    }
+    return fetch(url, init);
+  };
+  await frameEnvironment(trailBridges, () => assert.rejects(callNetworkPeer(caller,
+    trailBase + "trail_planner", trailArgs, ctx), /Peer policy denies https:\/\/other\.example/));
+  assert.deepEqual(review, [[peerHost, "sum_trail_legs", trailArgs]]);
+  assert.ok(files.every(url => url.startsWith(trailBase)));
+  assert.equal(ctx.cleanup.length, 0);
+});
+
 test("a separate peer calls the public Handshake validation action", async () => {
   const { caller, ctx, review } = await setup(host + "/demo-sites/unit-converter/unit_converter", { open: true });
   const request = JSON.stringify({ metadata: { description: "Other site's publication" }, tools: [] });
@@ -106,6 +172,18 @@ test("a separate peer calls the public Handshake validation action", async () =>
   assert.equal(result.report.errors, 1);
   assert.equal(result.report.issues[0].code, "agent-list");
   assert.deepEqual(review, [[peerHost, "validate_network", { request }]]);
+});
+
+test("Trail Planner sends its own bundle to the Handshake validator", async () => {
+  const { caller, ctx } = await setup(host + "/demo-sites/trail-planner/trail_planner");
+  ctx.trustedBridges = new Set([host + "/bridge/action-bridge.html"]);
+  const { manifest, definitions, links } = caller;
+  const address = new URL(links.networks.trail_planner.handshake_validator, caller.base).href;
+  const result = await frameEnvironment(["validate_network"], () =>
+    callNetworkPeer(caller, address, { request: JSON.stringify({ manifest, definitions, links }) }, ctx));
+  assert.equal(result.report.score, 100);
+  assert.equal(result.report.complete, true);
+  assert.equal(result.inspection.networks[0].name, "trail_planner");
 });
 
 test("declining a peer read prevents execution", async () => {

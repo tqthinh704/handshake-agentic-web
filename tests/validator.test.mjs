@@ -127,7 +127,12 @@ test("action input refuses invalid values and unsupported constraints", () => {
   assert.throws(() => assertInput({ type: "object", patternProperties: {} }, {}), /unsupported/);
 });
 
-const sites = [["../", "handshake"], ["../demo-sites/unit-converter/", "unit_converter"], ["../demo-sites/recipe-scaler/", "recipe_scaler"]];
+const sites = [
+  ["../", "handshake"],
+  ["../demo-sites/unit-converter/", "unit_converter"],
+  ["../demo-sites/recipe-scaler/", "recipe_scaler"],
+  ["../demo-sites/trail-planner/", "trail_planner"]
+];
 for (const [folder, name] of sites) test("publication validates cleanly: " + name, async () => {
   const base = new URL("https://example.org/project/" + (folder === "../" ? "" : folder.slice(3)));
   const manifest = await read(folder + "agent-manifest.json");

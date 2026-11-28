@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-network="trail_planner">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Trail Planner | Handshake peer</title>
+  <link rel="stylesheet" href="../../styles.css">
+  <script type="module" src="../demo.mjs"></script>
+</head>
+<body>
+  <header class="top"><a class="logo" href="../../">Handshake</a><span>Demo peer</span></header>
+  <main class="shell demo">
+    <h1>Trail Planner</h1>
+    <p class="lede">Add two trail legs in miles, then ask Field Units to convert the total to kilometers.</p>
+    <section class="panel" aria-labelledby="run-title">
+      <h2 id="run-title">Run the agent</h2>
+      <form id="demo-form">
+        <label for="args">Arguments as JSON</label>
+        <textarea id="args" rows="5" required>{
+  "outboundMiles": 2,
+  "returnMiles": 3
+}</textarea>
+        <div class="buttons">
+          <button>Run trail plan</button>
+          <button type="button" class="secondary" id="verify-demo">Call Handshake validator</button>
+        </div>
+      </form>
+      <pre id="demo-result" tabindex="0" role="region" aria-label="Agent result" aria-live="polite">Results appear here.</pre>
+    </section>
+    <p><a href="agent-manifest.json">Manifest</a> · <a href="trail_planner.network.json">Network JSON</a> · <a href="links.json">Peer links</a> · <a href="../../#peers">Back to the call lab</a></p>
+  </main>
+</body>
+</html>

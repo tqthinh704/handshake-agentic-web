@@ -16,7 +16,7 @@
     <nav aria-label="Main navigation"><a href="#scan">Verify</a><a href="#directory">Directory</a><a href="#peers">Peer calls</a></nav>
     <button type="button" id="open-settings" class="secondary settings-open">Model settings</button>
   </header>
-  <main id="main" class="shell">
+  <main id="main" class="shell" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div>
         <p class="eyebrow"><span class="signal"></span> OPEN AGENTIC WEB <span>/</span> MVP PROFILE 0.3</p>
@@ -27,18 +27,18 @@
         <div class="diagram-label"><span>NETWORK MAP</span><span>LOCAL RUNTIME</span></div>
         <div class="nodes">
           <div class="node primary-node"><span class="mark"></span><strong>Handshake</strong></div>
-          <div class="wire"><i></i><i></i></div>
-          <div class="branches"><div class="node"><span class="signal"></span> Field Units</div><div class="node"><span class="signal"></span> Batch Kitchen</div></div>
+          <div class="wire"><i></i><i></i><i></i></div>
+          <div class="branches"><div class="node"><span class="signal"></span> Field Units</div><div class="node"><span class="signal"></span> Batch Kitchen</div><div class="node"><span class="signal"></span> Trail Planner</div></div>
         </div>
         <div class="diagram-caption">Published JSON <span>→</span> Browser execution</div>
       </div>
     </section>
 
-    <section id="scan" class="section" aria-labelledby="scan-title">
+    <section id="scan" class="section" aria-labelledby="scan-title" tabindex="-1">
       <div class="section-heading"><div><p class="eyebrow">VALIDATOR + INSPECTOR</p><h2 id="scan-title">Verify an agent site</h2></div><a class="spec-link" href="https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md">MVP specification ↗</a></div>
       <div class="workspace">
         <article class="panel input-panel">
-          <div class="switcher" aria-label="Input method"><button type="button" class="switch" id="mode-url" aria-pressed="true">Site URL</button><button type="button" class="switch" id="mode-paste" aria-pressed="false">Paste JSON</button></div>
+          <div class="switcher" role="group" aria-label="Input method"><button type="button" class="switch" id="mode-url" aria-pressed="true" aria-controls="url-form">Site URL</button><button type="button" class="switch" id="mode-paste" aria-pressed="false" aria-controls="paste-form">Paste JSON</button></div>
           <form id="url-form">
             <label for="site-url">Website or agent artifact URL</label>
             <input id="site-url" type="url" required maxlength="2048" placeholder="https://example.org/agents/" aria-describedby="url-help">
@@ -47,13 +47,14 @@
           </form>
           <form id="paste-form" hidden>
             <label for="input-json">Published JSON</label>
-            <textarea id="input-json" rows="7" required placeholder='{ "metadata": { "description": "…" }, "tools": [ … ] }'></textarea>
+            <textarea id="input-json" rows="7" required aria-describedby="json-help" spellcheck="false" placeholder='{ "metadata": { "description": "…" }, "tools": [ … ] }'></textarea>
+            <p id="json-help" class="help">Paste a manifest, resolved network, or bundle.</p>
             <label for="paste-base">Site base URL (optional)</label>
-            <input id="paste-base" type="url" maxlength="2048" placeholder="https://example.org/agents/">
-            <p class="help">Paste a manifest, resolved network, or bundle. Add a site base to save a valid bundle in your directory.</p>
+            <input id="paste-base" type="url" maxlength="2048" placeholder="https://example.org/agents/" aria-describedby="paste-base-help">
+            <p id="paste-base-help" class="help">Add a site base to save a valid bundle in your directory.</p>
             <button>Verify JSON</button>
           </form>
-          <div class="examples"><span>Try a demo</span><button type="button" class="chip" data-scan="unit">Field Units</button><button type="button" class="chip" data-scan="recipe">Batch Kitchen</button></div>
+          <div class="examples" role="group" aria-labelledby="scan-examples-label"><span id="scan-examples-label">Try a demo</span><button type="button" class="chip" data-scan="unit">Field Units</button><button type="button" class="chip" data-scan="recipe">Batch Kitchen</button><button type="button" class="chip" data-scan="trail">Trail Planner</button></div>
           <p id="scan-status" class="status" role="status"></p>
         </article>
         <article class="panel report-panel" aria-labelledby="report-title">
@@ -64,7 +65,7 @@
       </div>
     </section>
 
-    <section id="directory" class="section" aria-labelledby="dir-title">
+    <section id="directory" class="section" aria-labelledby="dir-title" tabindex="-1">
       <div class="section-heading"><div><p class="eyebrow">DIRECTORY</p><h2 id="dir-title">Find a capability</h2></div><span class="badge" id="record-count">0 saved</span></div>
       <div class="panel">
         <form id="search-form"><label for="search">Which site can do what you need?</label><div class="search-row"><input id="search" maxlength="500" placeholder="e.g. convert miles to kilometers"><button>Search directory</button><button type="button" id="ask-model" class="secondary">Ask model</button></div></form>
@@ -74,37 +75,40 @@
       </div>
     </section>
 
-    <section id="peers" class="section" aria-labelledby="peer-title">
-      <div class="section-heading"><div><p class="eyebrow">HANDSHAKE AGENT</p><h2 id="peer-title">Make a peer call</h2></div><span class="badge">Two keyless demos</span></div>
+    <section id="peers" class="section" aria-labelledby="peer-title" tabindex="-1">
+      <div class="section-heading"><div><p class="eyebrow">HANDSHAKE AGENT</p><h2 id="peer-title">Make a peer call</h2></div><span class="badge">Three keyless demos</span></div>
       <div class="workspace">
         <article class="panel">
-          <div class="examples peer-examples"><button class="chip" type="button" data-peer="unit" aria-pressed="true">Field Units</button><button class="chip" type="button" data-peer="recipe" aria-pressed="false">Batch Kitchen</button><button class="chip" type="button" data-peer="custom" aria-pressed="false">Custom peer</button></div>
+          <div class="examples peer-examples" role="group" aria-label="Peer presets"><button class="chip" type="button" data-peer="unit" aria-pressed="true" aria-controls="peer-form">Field Units</button><button class="chip" type="button" data-peer="recipe" aria-pressed="false" aria-controls="peer-form">Batch Kitchen</button><button class="chip" type="button" data-peer="trail" aria-pressed="false" aria-controls="peer-form">Trail Planner</button><button class="chip" type="button" data-peer="custom" aria-pressed="false" aria-controls="peer-form">Custom peer</button></div>
           <form id="peer-form">
             <label for="peer-url">Exact peer network URL</label><input id="peer-url" type="url" maxlength="2048" required>
-            <label for="peer-args">Invocation arguments (JSON)</label><textarea id="peer-args" rows="6" required></textarea>
+            <label for="peer-args">Invocation arguments (JSON)</label><textarea id="peer-args" rows="6" required spellcheck="false"></textarea>
             <button>Run peer agent</button>
           </form>
           <p id="peer-status" class="status" role="status"></p>
         </article>
         <article class="panel report-panel" aria-labelledby="receipt-title">
           <header class="report-header"><h3 id="receipt-title">Call receipt</h3><span class="badge" id="peer-badge">Ready</span></header>
-          <pre id="peer-output">Choose a demo or enter a published network URL. Run the peer and approve any requested read action.</pre>
-          <ol id="peer-trace" class="trace" aria-label="Call trace"></ol>
-          <div class="demo-links"><a href="demo-sites/unit-converter/">Open Field Units</a><a href="demo-sites/recipe-scaler/">Open Batch Kitchen</a></div>
+          <pre id="peer-output" tabindex="0" role="region" aria-label="Peer result">Choose a demo or enter a published network URL. Run the peer and approve any requested read action.</pre>
+          <details id="peer-details" open hidden>
+            <summary>Call trace</summary>
+            <ol id="peer-trace" class="trace"></ol>
+          </details>
+          <div class="demo-links"><a href="demo-sites/unit-converter/">Open Field Units</a><a href="demo-sites/recipe-scaler/">Open Batch Kitchen</a><a href="demo-sites/trail-planner/">Open Trail Planner</a></div>
         </article>
       </div>
     </section>
   </main>
   <footer class="shell footer"><span>Handshake · Open Agentic Web Challenge</span><div><a href="agent-manifest.json">Manifest</a><a href="handshake.network.json">Network JSON</a><a href="links.json">Peer links</a></div></footer>
 
-  <dialog id="approval" aria-labelledby="approval-title">
+  <dialog id="approval" aria-labelledby="approval-title" aria-describedby="approval-text">
     <h2 id="approval-title" tabindex="-1" autofocus>Approve contact</h2>
-    <p id="approval-text"></p><pre id="approval-args" hidden></pre>
+    <p id="approval-text"></p><pre id="approval-args" tabindex="0" role="region" aria-label="Arguments to review" hidden></pre>
     <form method="dialog" class="buttons"><button class="secondary" value="decline">Decline</button><button value="approve" id="approve-label">Approve</button></form>
   </dialog>
-  <dialog id="settings" aria-labelledby="settings-title">
+  <dialog id="settings" aria-labelledby="settings-title" aria-describedby="settings-help">
     <h2 id="settings-title">Model settings</h2>
-    <p class="help">Optional for semantic directory search and model-driven peers. Query, candidate summaries and peer prompts go to the selected provider. The key is kept in this tab's session storage and sent only to that provider.</p>
+    <p id="settings-help" class="help">Optional for semantic directory search and model-driven peers. Query, candidate summaries and peer prompts go to the selected provider. The key is kept in this tab's session storage and sent only to that provider.</p>
     <form id="settings-form">
       <label for="provider-kind">Provider type</label><select id="provider-kind"><option value="openai">OpenAI-compatible</option><option value="ollama">Local Ollama</option></select>
       <label for="provider-base">Provider base URL</label><input id="provider-base" type="url" maxlength="500" required>

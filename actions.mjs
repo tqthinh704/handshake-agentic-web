@@ -23,6 +23,8 @@ export const recipeInput = params({
   originalServings: { type: "number", exclusiveMinimum: 0, maximum: 1e6 },
   targetServings: { type: "number", exclusiveMinimum: 0, maximum: 1e6 }
 });
+const trailLeg = { type: "number", minimum: 0, maximum: 5e7 };
+const trailInput = params({ outboundMiles: trailLeg, returnMiles: trailLeg });
 
 const round = value => {
   if (!Number.isFinite(value)) throw new Error("The result is outside the supported numeric range.");
@@ -34,6 +36,8 @@ export const sharedActions = {
     execute: ({ request }) => validatePasted(request) },
   convert_units: { description: "Convert a length between metric and imperial units.", inputSchema: unitInput,
     execute: ({ value, from, to }) => ({ value: round(value * units[from] / units[to]), unit: to }) },
+  sum_trail_legs: { description: "Add two trail legs in miles and prepare a conversion to kilometers.", inputSchema: trailInput,
+    execute: ({ outboundMiles, returnMiles }) => ({ value: outboundMiles + returnMiles, from: "mi", to: "km" }) },
   scale_recipe: { description: "Scale an ingredient quantity for a different number of servings.", inputSchema: recipeInput,
     execute: ({ ingredient, amount, originalServings, targetServings }) => ({ ingredient, amount: round(amount * targetServings / originalServings), servings: targetServings }) }
 };

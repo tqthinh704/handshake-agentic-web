@@ -21,4 +21,4 @@
 
 **1:10–1:30 · Open Batch Kitchen and call Handshake’s validator**
 
-> It works in the other direction, too. Batch Kitchen can call Handshake’s validator with its own publication and get a report back. The validator, fixtures and both demos are open source, so other teams can use them to check their own agent sites.
+> It works in the other direction, too. Batch Kitchen can call Handshake’s validator with its own publication and get a report back. The validator, fixtures and demo sites are open source, so other teams can use them to check their own agent sites.

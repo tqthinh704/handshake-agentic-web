@@ -3,7 +3,8 @@
   "networks": {
     "handshake": {
       "unit_demo": "./demo-sites/unit-converter/unit_converter",
-      "recipe_demo": "./demo-sites/recipe-scaler/recipe_scaler"
+      "recipe_demo": "./demo-sites/recipe-scaler/recipe_scaler",
+      "trail_demo": "./demo-sites/trail-planner/trail_planner"
     }
   }
 }

@@ -1,0 +1,43 @@
+{
+  "metadata": {
+    "description": "Total two trail legs in miles and ask Field Units for the distance in kilometers.",
+    "tags": ["trail", "hiking", "distance"]
+  },
+  "llm_config": { "model_name": "gpt-4.1-mini" },
+  "max_steps": 6,
+  "tools": [
+    {
+      "name": "trail_planner",
+      "function": {
+        "description": "Plan the total distance of a two-leg trail in kilometers.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "outboundMiles": { "type": "number", "minimum": 0, "maximum": 50000000 },
+            "returnMiles": { "type": "number", "minimum": 0, "maximum": 50000000 }
+          },
+          "required": ["outboundMiles", "returnMiles"],
+          "additionalProperties": false
+        }
+      },
+      "instructions": "Call website_sum_trail_legs with the two leg lengths. Pass the returned conversion arguments to field_units and return its result.",
+      "tools": ["field_units", "handshake_validator"],
+      "x-handshake-action": "website_sum_trail_legs",
+      "x-handshake-actions": ["website_sum_trail_legs"],
+      "x-handshake-forward-to": "field_units",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "value": { "type": "number", "minimum": 0 },
+          "unit": { "const": "km" }
+        },
+        "required": ["value", "unit"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "link_slots": {
+    "field_units": { "description": "Convert the total trail distance using the Field Units peer" },
+    "handshake_validator": { "description": "Validate this publication using Handshake" }
+  }
+}

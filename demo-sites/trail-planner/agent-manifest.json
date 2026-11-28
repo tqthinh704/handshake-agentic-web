@@ -1,0 +1,32 @@
+{
+  "brand": "Trail Planner",
+  "owner": "Handshake project · Open Agentic Web Challenge",
+  "rate_limits": "One active page operation; a 90-second deadline and bounded calls per operation.",
+  "networks": [
+    {
+      "name": "trail_planner",
+      "front_man": "trail_planner",
+      "hocon": "./trail_planner.network.json",
+      "description": "Total two trail legs in miles and ask Field Units for the distance in kilometers.",
+      "tags": ["trail", "hiking", "distance"]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.openai.com/v1",
+    "model": "gpt-4.1-mini",
+    "default_mode": "deterministic",
+    "mock": false
+  },
+  "peer_policy": { "mode": "closed", "deny_origins": [] },
+  "allowed_peers": [],
+  "deployment": { "mode": "static", "self_contained_runtime": true, "direct_byok": true },
+  "actions": {
+    "version": 1,
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["sum_trail_legs"]
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [{ "network": "trail_planner", "front_man": "trail_planner", "url": "trail_planner" }]
+  }
+}

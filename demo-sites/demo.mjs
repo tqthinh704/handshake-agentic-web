@@ -10,7 +10,8 @@ const name = document.documentElement.dataset.network;
 let busy = false;
 const dialog = document.createElement("dialog");
 dialog.setAttribute("aria-labelledby", "demo-approval-title");
-dialog.innerHTML = '<h2 id="demo-approval-title" tabindex="-1" autofocus>Approve contact</h2><p></p><pre hidden></pre><form method="dialog" class="buttons"><button class="secondary" value="decline">Decline</button><button value="approve">Approve</button></form>';
+dialog.setAttribute("aria-describedby", "demo-approval-text");
+dialog.innerHTML = '<h2 id="demo-approval-title" tabindex="-1" autofocus>Approve contact</h2><p id="demo-approval-text"></p><pre tabindex="0" role="region" aria-label="Arguments to review" hidden></pre><form method="dialog" class="buttons"><button class="secondary" value="decline">Decline</button><button value="approve">Approve</button></form>';
 document.body.append(dialog);
 
 async function run(inbound) {

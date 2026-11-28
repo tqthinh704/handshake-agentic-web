@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "networks": {
+    "trail_planner": {
+      "field_units": "../unit-converter/unit_converter",
+      "handshake_validator": "../../handshake"
+    }
+  }
+}

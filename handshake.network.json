@@ -126,10 +126,11 @@
           "additionalProperties": false
         }
       },
-      "instructions": "Use the declared unit or recipe peer for a demo, or use website_call_peer on the exact visitor-selected network URL with explicit arguments.",
+      "instructions": "Use a declared demo peer or use website_call_peer on the exact visitor-selected network URL with explicit arguments.",
       "tools": [
         "unit_demo",
-        "recipe_demo"
+        "recipe_demo",
+        "trail_demo"
       ],
       "x-handshake-action": "website_call_peer",
       "x-handshake-actions": [
@@ -143,6 +144,9 @@
     },
     "recipe_demo": {
       "description": "Published demo peer link"
+    },
+    "trail_demo": {
+      "description": "Published demo peer that delegates to the unit converter"
     }
   }
 }
