@@ -13,7 +13,7 @@ export const own = (value, key) => object(value) && Object.hasOwn(value, key);
 const text = value => typeof value === "string" && Boolean(value.trim());
 const name = value => text(value) && value.isWellFormed() && !/[/?#%\s\\]/u.test(value) && ![".", ".."].includes(value);
 const strings = value => Array.isArray(value) && value.every(item => typeof item === "string");
-const at = value => value.replaceAll("~", "~0").replaceAll("/", "~1");
+export const pointerToken = value => value.replaceAll("~", "~0").replaceAll("/", "~1");
 
 export function publicUrl(input, base) {
   if (!text(input)) throw new Error("Enter a URL.");
@@ -37,6 +37,16 @@ export const entryUrl = (base, entry) => new URL(encodeURIComponent(entry.name),
 function artifact(value, base) {
   if (!text(value) || /^[?#]/u.test(value) || value.includes("\\")) return false;
   try { return !publicUrl(value, base).hash; } catch { return false; }
+}
+
+function routerAddress(value, base) {
+  if (!text(value) || /^[?#]/u.test(value) || value.includes("\\")) return false;
+  try {
+    const url = new URL(value, base);
+    // Inference adapters can publish their own URI schemes. HTTP routers use the web URL rules.
+    if (["http:", "https:"].includes(url.protocol)) return artifact(value, base);
+    return Boolean(url.host || url.pathname) && !url.username && !url.password && !url.hash;
+  } catch { return false; }
 }
 
 const UNKNOWN_BASE = "https://example.invalid/";
@@ -71,7 +81,7 @@ function schema(value, path, issue, depth = 0) {
   for (const key of ["properties", "patternProperties", "definitions", "$defs", "dependentSchemas"]) {
     if (!own(value, key)) continue;
     if (!object(value[key])) { report(key + " must be an object."); continue; }
-    for (const [field, child] of Object.entries(value[key])) schema(child, path + "/" + key + "/" + at(field), issue, depth + 1);
+    for (const [field, child] of Object.entries(value[key])) schema(child, path + "/" + key + "/" + pointerToken(field), issue, depth + 1);
   }
   for (const key of ["items", "additionalProperties", "not", "if", "then", "else", "contains"]) {
     if (!own(value, key)) continue;
@@ -98,7 +108,10 @@ function checkManifest(manifest, base, issue) {
     if (!name(entry?.front_man)) issue("error", "front-man", path + "/front_man", "Declare the public front agent.", "3.3");
     if (!artifact(entry?.hocon, base)) issue("error", "hocon-path", path + "/hocon", "Declare an HTTP(S) artifact URL or relative path.", "3.3");
   });
-  if (!["open", "closed"].includes(manifest.peer_policy?.mode ?? manifest.peer_policy)) issue("error", "peer-policy", "/manifest/peer_policy", "Declare open or closed peer policy.", "3.3");
+  const policy = manifest.peer_policy;
+  if (!text(policy) && !(object(policy) && Object.keys(policy).length && (!own(policy, "mode") || text(policy.mode)))) {
+    issue("error", "peer-policy", "/manifest/peer_policy", "Declare how peer contacts are governed.", "3.3");
+  }
   for (const [path, origins] of [["allowed_peers", manifest.allowed_peers], ["peer_policy/deny_origins", manifest.peer_policy?.deny_origins]]) {
     if (origins === undefined) continue;
     const isOrigin = value => { try { return publicUrl(value).origin === value; } catch { return false; } };
@@ -106,7 +119,7 @@ function checkManifest(manifest, base, issue) {
   }
   if (manifest.llm_router === undefined) issue("warning", "router-metadata", "/manifest/llm_router", "Document the top-site inference path or keyless default.", "3.3");
   else if (!object(manifest.llm_router)) issue("error", "router-object", "/manifest/llm_router", "Router metadata must be an object.", "4");
-  if (manifest.llm_router?.base_url !== undefined && !artifact(manifest.llm_router.base_url, base)) issue("error", "router-url", "/manifest/llm_router/base_url", "Declare a valid router URL.", "4");
+  if (manifest.llm_router?.base_url !== undefined && !routerAddress(manifest.llm_router.base_url, base)) issue("error", "router-url", "/manifest/llm_router/base_url", "Declare a valid router URL.", "4");
   for (const key of ["api_key", "apiKey", "key", "token", "authorization"]) {
     if (own(manifest.llm_router, key)) issue("error", "router-credential", "/manifest/llm_router/" + key, "Remove credential fields from public metadata.", "4");
   }
@@ -145,6 +158,7 @@ function checkNetwork(net, entry, bundle, root, issue) {
 
   const { manifest, links, base } = bundle;
   const bindings = own(links?.networks, entry?.name) ? links.networks[entry.name] : null;
+  const invalidBindings = new Set();
   net.tools.forEach((agent, i) => list(agent?.tools).forEach((tool, j) => {
     const path = root + "/tools/" + i + "/tools/" + j;
     if (agents.has(tool)) return;
@@ -155,7 +169,15 @@ function checkNetwork(net, entry, bundle, root, issue) {
     if (descriptor || bound || (typeof target === "string" && /^https?:\/\//iu.test(target))) {
       let url;
       try { url = publicUrl(target, bound ? base : undefined); if (!descriptor) peerAddress(url.href); }
-      catch { return issue("error", "tool-url", path, "Use a valid peer network URL or an MCP descriptor with an absolute url.", "3.2"); }
+      catch {
+        if (!bound) return issue("error", "tool-url", path, "Use a valid peer network URL or an MCP descriptor with an absolute url.", "3.2");
+        if (!invalidBindings.has(tool)) {
+          issue("error", "link-url", "/links/networks/" + pointerToken(entry.name) + "/" + pointerToken(tool),
+            "Bind this reference to an exact peer network URL.", "3.2");
+          invalidBindings.add(tool);
+        }
+        return;
+      }
       if (descriptor && own(tool, "tools") && !strings(tool.tools)) issue("error", "mcp-tools", path + "/tools", "The MCP allowlist must be an array of names.", "2.1");
       // Pasted files may not say where the site lives, so only an explicit denial is certain.
       const blocked = manifest && (base === UNKNOWN_BASE ? list(manifest.peer_policy?.deny_origins).includes(url.origin) : !policyAllows(manifest, base, url.href));
@@ -181,19 +203,15 @@ export function validateBundle({ manifest, definitions, links, base = UNKNOWN_BA
       issue("error", "links-shape", "/links", "Use version 1 and a networks object.", "3.3");
     } else if (object(links?.networks)) {
       for (const [network, bindings] of Object.entries(links.networks)) {
-        const path = "/links/networks/" + at(network);
-        if (!object(bindings)) { issue("error", "links-bindings", path, "Expected a map of references to peer URLs.", "3.3"); continue; }
-        for (const [symbol, href] of Object.entries(bindings)) {
-          try { peerAddress(publicUrl(href, base).href); }
-          catch { issue("error", "link-url", path + "/" + at(symbol), "Bind this reference to an exact peer network URL.", "3.2"); }
-        }
+        const path = "/links/networks/" + pointerToken(network);
+        if (!object(bindings)) issue("error", "links-bindings", path, "Expected a map of references to peer URLs.", "3.3");
       }
     }
     const entries = list(manifest?.networks);
     if (selected && !entries.some(entry => entry?.name === selected)) issue("error", "network-not-found", "/manifest/networks", "The exact requested network name is absent.", "3.2");
     for (const entry of entries) {
       if (!name(entry?.name) || (selected && entry.name !== selected)) continue;
-      const root = "/definitions/" + at(entry.name);
+      const root = "/definitions/" + pointerToken(entry.name);
       if (!own(definitions, entry.name)) issue("error", "definition-missing", root, "Supply the resolved network definition declared by hocon.", "3.3");
       else checkNetwork(definitions[entry.name], entry, { manifest, links, base }, root, issue);
     }

@@ -26,12 +26,13 @@ const cases = [
   ["front-man", (_, m) => delete m.networks[0].front_man],
   ["unknown-front", (_, m) => m.networks[0].front_man = "visitor"],
   ["hocon-path", (_, m) => m.networks[0].hocon = "file:///secret"],
-  ["peer-policy", (_, m) => m.peer_policy = "everything"],
+  ["peer-policy", (_, m) => m.peer_policy = { mode: 42 }],
   ["peer-origins", (_, m) => m.allowed_peers = ["https://peer.example/path"], "invalid allowlist"],
   ["peer-origins", (_, m) => m.peer_policy = { mode: "closed", deny_origins: true }, "invalid denylist"],
   ["router-metadata", (_, m) => delete m.llm_router],
   ["router-object", (_, m) => m.llm_router = "provider"],
   ["router-url", (_, m) => m.llm_router.base_url = "http://provider.example/"],
+  ["router-url", (_, m) => m.llm_router.base_url = "https://", "malformed router URL"],
   ["router-credential", (_, m) => m.llm_router.api_key = "dummy"],
   ["definition-missing", x => delete x.definitions.test],
   ["network-object", x => x.definitions.test = []],
@@ -74,6 +75,24 @@ for (const [code, edit, caseName = code] of cases) {
 
 test("well-formed fixture has a clean score", () => assert.deepEqual(validateBundle(valid),
   { issues: [], errors: 0, warnings: 0, score: 100, complete: true, source: "pasted" }));
+test("publisher-defined peer consent and local inference metadata are accepted without opening peer access", () => {
+  const fixture = edited((_, m) => {
+    m.peer_policy = { mode: "ask", deny_origins: [], note: "Ask before contacting other origins." };
+    m.llm_router.base_url = "browser://local";
+  });
+  assert.deepEqual(validateBundle(fixture).issues, []);
+  assert.equal(policyAllows(fixture.manifest, "https://caller.example/", "https://other.example/net"), false);
+});
+test("only named links used by the graph must resolve to exact network URLs", () => {
+  const fixture = edited(bundle => {
+    Object.assign(bundle.links.networks.test, { origin: "https://peer.example", note: "Publisher context" });
+    bundle.links.networks.unused = { url: "https://other.example/other.network.json", note: "More context" };
+  });
+  assert.deepEqual(validateBundle(fixture).issues, []);
+  fixture.definitions.test.tools[0].tools.push("origin", "origin");
+  assert.deepEqual(validateBundle(fixture).issues.map(({ code, path }) => [code, path]),
+    [["link-url", "/links/networks/test/origin"]]);
+});
 test("multiple malformed findings are reported together", () => {
   const result = validateBundle(invalid);
   assert.ok(result.errors >= 5);

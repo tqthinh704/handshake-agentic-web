@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Inspect agentic websites, build a local directory and try real browser-to-browser agent composition.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:* http://[::1]:*; frame-src 'self' https: http://127.0.0.1:* http://localhost:* http://[::1]:*; base-uri 'none'; form-action 'none'; object-src 'none'">
-  <title>Handshake — Open Agentic Web</title>
+  <title>Handshake | Open Agentic Web</title>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.mjs"></script>
 </head>
@@ -13,25 +13,39 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="top">
     <a class="logo" href="./"><span class="mark" aria-hidden="true"></span>Handshake</a>
-    <nav aria-label="Main navigation"><a href="#ask">Ask</a><a href="#scan">Verify</a><a href="#directory">Directory</a><a href="#peers">Peer calls</a></nav>
+    <nav aria-label="Main navigation"><a href="#bakery">Bakery demo</a><a href="#ask">Ask</a><a href="#scan">Verify</a><a href="#directory">Directory</a><a href="#peers">Peer calls</a></nav>
     <button type="button" id="open-settings" class="secondary settings-open">Model settings</button>
   </header>
   <main id="main" class="shell" tabindex="-1">
-    <section class="hero" aria-labelledby="hero-title">
-      <div>
-        <p class="eyebrow"><span class="signal"></span> OPEN AGENTIC WEB <span>/</span> MVP PROFILE 0.3</p>
-        <h1 id="hero-title">Know who your<br class="desktop-break"> agents call<span>.</span></h1>
-        <p class="lede">Check what an agentic website publishes, see what its agents can do, and try a real call from your browser.</p>
-      </div>
-      <div class="diagram" aria-hidden="true">
-        <div class="diagram-label"><span>NETWORK MAP</span><span>LOCAL RUNTIME</span></div>
-        <div class="nodes">
-          <div class="node primary-node"><span class="mark"></span><strong>Handshake</strong></div>
-          <div class="wire"><i></i><i></i><i></i></div>
-          <div class="branches"><div class="node"><span class="signal"></span> Field Units</div><div class="node"><span class="signal"></span> Batch Kitchen</div><div class="node"><span class="signal"></span> Trail Planner</div></div>
+    <section id="bakery" class="section bakery" aria-labelledby="hero-title" tabindex="-1">
+      <div class="hero">
+        <div>
+          <p class="eyebrow">BAKERY RESTOCKING DEMO</p>
+          <h1 id="hero-title">Your bakery's agent needs <span id="bakery-heading-quantity">25 kg</span> of flour by Friday.</h1>
+          <p class="lede">An urgent order just came in. Check two fictional suppliers, then decide who your agent can ask for a quote.</p>
         </div>
-        <div class="diagram-caption">Published JSON <span>→</span> Browser execution</div>
+        <form id="bakery-form" class="panel bakery-form">
+          <h2>Check suppliers</h2>
+          <p class="help">Your agent stops if a supplier says it can charge payments or send messages, or if its published files fail the required checks. You approve each quote request.</p>
+          <div class="bakery-controls">
+            <div>
+              <label for="bakery-quantity">Flour needed (kg)</label>
+              <input id="bakery-quantity" type="number" min="0.01" max="10000" step="any" value="25" required>
+            </div>
+            <button id="bakery-start" type="submit">Check both suppliers</button>
+          </div>
+          <details class="bakery-settings">
+            <summary>Change supplier websites</summary>
+            <div id="bakery-urls"></div>
+            <p class="help">Use a website or exact agent URL. If the site cannot be reached, the demo may use the bundled copy and show its address.</p>
+          </details>
+        </form>
       </div>
+      <section id="bakery-results" aria-labelledby="bakery-results-title" hidden>
+        <h2 id="bakery-results-title">Supplier check results</h2>
+        <div id="bakery-checks" class="bakery-results"></div>
+      </section>
+      <p id="bakery-status" class="status" role="status"></p>
     </section>
 
     <section id="ask" class="section" aria-labelledby="ask-title" tabindex="-1">
@@ -117,7 +131,7 @@
       </div>
     </section>
   </main>
-  <footer class="shell footer"><span>Handshake · Open Agentic Web Challenge</span><div><a href="agent-manifest.json">Manifest</a><a href="handshake.network.json">Network JSON</a><a href="links.json">Peer links</a></div></footer>
+  <footer class="shell footer"><span>Handshake · Open Agentic Web Challenge</span><div><a href="agent-manifest.json">Manifest</a><a href="handshake.network.json">Network JSON</a><a href="links.json">Peer links</a><a href="runtime.mjs">Runtime</a></div></footer>
 
   <dialog id="approval" aria-labelledby="approval-title" aria-describedby="approval-text">
     <h2 id="approval-title" tabindex="-1" autofocus>Approve contact</h2>

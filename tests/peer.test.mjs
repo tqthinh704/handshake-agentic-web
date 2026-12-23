@@ -3,9 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { localActions } from "../actions.mjs";
+import { runBakery } from "../bakery.mjs";
 import { serveBridge } from "../bridge.mjs";
+import { quoteFlour } from "../demo-sites/northmill-flour/bridge/start.mjs";
 import { loadPeer } from "../publication.mjs";
 import { callNetworkPeer, operation, runNetwork } from "../runtime.mjs";
+import { suppliers } from "../suppliers.mjs";
 
 const site = new URL("../", import.meta.url);
 const host = "https://caller.example";
@@ -31,7 +34,7 @@ function publicationFetch(fileRequests) {
 }
 
 // Use actual MessageChannels with only the DOM's frame event delivery replaced.
-function frameEnvironment(actions, callback) {
+function frameEnvironment(actions, callback, install = serveBridge) {
   const previousWindow = globalThis.window;
   const previousDocument = globalThis.document;
   const caller = new EventTarget();
@@ -57,7 +60,7 @@ function frameEnvironment(actions, callback) {
         };
         child.parent = parentRef;
         globalThis.window = child;
-        try { serveBridge(typeof actions === "function" ? actions(frame.src) : actions); }
+        try { install(typeof actions === "function" ? actions(frame.src) : actions); }
         finally { globalThis.window = caller; }
       }
     }
@@ -67,6 +70,48 @@ function frameEnvironment(actions, callback) {
     globalThis.document = previousDocument;
   });
 }
+
+test("bakery receipt records one owner approval and the supplier stopped in the same run", async () => {
+  const base = host + "/";
+  const files = [];
+  const frames = [];
+  const approvals = [];
+  const calls = [];
+  const outcomes = [];
+  const northmillBridge = new URL("demo-sites/northmill-flour/bridge/action-bridge.html", base).href;
+  const ctx = operation({ origin: host, fetch: publicationFetch(files), trustedBridges: new Set([northmillBridge]) });
+  const protocol = "nsdeploy-actions-v1";
+  await frameEnvironment(url => frames.push(url), () => runBakery({
+    suppliers, base, quantityKg: 25, ctx,
+    onCheck() {},
+    confirmQuote(request) { approvals.push(request); return true; },
+    onQuote(supplier, result) { outcomes.push({ supplier, ...result }); }
+  }), () => {
+    const frameWindow = window;
+    frameWindow.addEventListener("message", ({ ports: [port] }) => {
+      port.onmessage = ({ data }) => {
+        const { id, type, name, args } = data;
+        if (type === "catalog") {
+          port.postMessage({ id, ok: true, value: [{ name: "quote_flour", effect: "read", inputSchema: true }] });
+        } else {
+          calls.push({ name, args });
+          port.postMessage({ id, ok: true, value: quoteFlour(args) });
+        }
+      };
+      frameWindow.addEventListener("pagehide", () => port.close(), { once: true });
+    }, { once: true });
+    frameWindow.parent.postMessage({ protocol, type: "ready" });
+  });
+  assert.deepEqual(frames, [northmillBridge]);
+  assert.deepEqual(calls, [{ name: "quote_flour", args: { quantityKg: 25 } }]);
+  assert.equal(approvals.length, 1);
+  assert.equal(outcomes.length, 1);
+  assert.equal(outcomes[0].quote.totalCents, 4500);
+  const { receipt } = outcomes[0];
+  assert.deepEqual(receipt.trace.filter(({ step }) => /approv/i.test(step)),
+    [{ step: "Owner approved the quote request", detail: host }]);
+  assert.deepEqual(receipt.stoppedSuppliers, [suppliers[1].name]);
+});
 
 async function setup(callerAddress, options = {}) {
   const files = [];

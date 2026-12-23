@@ -1,0 +1,27 @@
+name: Handshake publication check
+description: Check an Open Agentic Web publication with Handshake.
+inputs:
+  site:
+    description: HTTPS site URL or folder in the calling workspace
+    required: true
+  policy:
+    description: Set to strict to stop on declared payment or messaging
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - shell: bash
+      env:
+        HANDSHAKE_ACTION_PATH: ${{ github.action_path }}
+        HANDSHAKE_SITE: ${{ inputs.site }}
+        HANDSHAKE_POLICY: ${{ inputs.policy }}
+      run: |
+        args=("$HANDSHAKE_SITE")
+        if [[ -n "$HANDSHAKE_POLICY" ]]; then
+          args+=(--policy "$HANDSHAKE_POLICY")
+        fi
+        node "$HANDSHAKE_ACTION_PATH/cli.mjs" "${args[@]}"

@@ -6,6 +6,7 @@ import { callNetworkPeer, modelDirectory, runNetwork } from "./runtime.mjs";
 import { entryUrl, object, parsePasted, publicUrl, SPEC, sections, validateBundle } from "./validator.mjs";
 import { providerUrl } from "./transport.mjs";
 import { scriptedReply } from "./chat.mjs";
+import { mountBakery } from "./bakery-ui.mjs";
 
 const base = new URL("./", location.href);
 const address = new URL("handshake", base).href;
@@ -38,7 +39,7 @@ async function work(id, busyText, task, trace, failed) {
   if (running) { status(id, "Another operation is in progress."); return; }
   running = true;
   status(id, busyText);
-  const ctx = browserOperation(base, { ...settings }, trace, undefined, id === "chat-status" ? 180000 : undefined);
+  const ctx = browserOperation(base, id === "bakery-status" ? null : { ...settings }, trace, undefined, id === "chat-status" ? 180000 : undefined);
   try {
     await task(ctx);
   } catch (error) {
@@ -55,6 +56,8 @@ async function getLocal(ctx) {
   ownBundle ??= await loadPeer(address, ctx);
   return ownBundle;
 }
+
+mountBakery(base, work, status);
 
 function setMode(paste) {
   $("url-form").hidden = paste;
@@ -108,7 +111,7 @@ function renderReport(bundle, report, inspection) {
   risks.append(element("summary", "Trust signals · " + inspection.risks.length));
   if (inspection.risks.length) {
     const flags = element("ul", undefined, "agent-list");
-    for (const item of inspection.risks) flags.append(element("li", item.flag + " — " + item.evidence));
+    for (const item of inspection.risks) flags.append(element("li", item.flag + " · " + item.evidence));
     risks.append(flags);
   } else risks.append(element("p", "No flagged declarations in this report.", "help"));
   area.append(risks);

@@ -2,7 +2,7 @@
 import { assertInput } from "./actions.mjs";
 import { loadPeer } from "./publication.mjs";
 import { bridgeTools, complete, mcpTools } from "./transport.mjs";
-import { list, object, own, peerAddress, policyAllows, publicUrl } from "./validator.mjs";
+import { list, object, own, peerAddress, policyAllows, publicUrl, validateBundle } from "./validator.mjs";
 
 export function operation(options = {}) {
   const signal = AbortSignal.timeout(options.timeout ?? 90000);
@@ -194,14 +194,17 @@ export async function runNetwork(bundle, entryName, args, ctx, { local = null, r
   }
 }
 
-export async function callNetworkPeer(caller, address, args, ctx, path = []) {
+export async function callNetworkPeer(caller, address, args, ctx, path = [], { publication, action } = {}) {
   const { base, network } = peerAddress(address);
   if (!policyAllows(caller.manifest, caller.base, address)) throw new Error("Peer policy denies " + new URL(address).origin + ".");
   if (path.includes(base + "::" + network)) throw new Error("Peer composition cycle refused.");
   ctx.consume("peer");
-  const bundle = await loadPeer(address, ctx);
+  const bundle = publication ?? await loadPeer(address, ctx);
+  if (publication && (bundle.base !== base || validateBundle({ ...bundle, selected: network }).errors)) {
+    throw new Error("The checked publication does not match a valid exact peer.");
+  }
   ctx.trace("Exact peer resolved", address);
-  return runNetwork(bundle, network, args, ctx, { path });
+  return runNetwork(bundle, network, args, ctx, { path, action });
 }
 
 export async function modelDirectory(records, query, ctx) {

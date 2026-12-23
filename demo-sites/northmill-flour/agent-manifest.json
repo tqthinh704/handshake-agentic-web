@@ -1,0 +1,49 @@
+{
+  "brand": "NorthMill Flour",
+  "owner": "Fictional supplier operated by the Handshake demo",
+  "rate_limits": "One bridge connection per frame and at most 12 quote requests.",
+  "networks": [
+    {
+      "name": "northmill_flour",
+      "front_man": "northmill_flour",
+      "hocon": "./northmill_flour.network.json",
+      "description": "Returns a fictional flour quote with price, stock and delivery day.",
+      "tags": [
+        "bakery",
+        "flour",
+        "quotes"
+      ]
+    }
+  ],
+  "llm_router": {
+    "default_mode": "deterministic",
+    "mock": false
+  },
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": []
+  },
+  "allowed_peers": [],
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "direct_byok": false
+  },
+  "actions": {
+    "version": 1,
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "quote_flour"
+    ]
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "northmill_flour",
+        "front_man": "northmill_flour",
+        "url": "northmill_flour"
+      }
+    ]
+  }
+}

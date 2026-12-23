@@ -1,0 +1,84 @@
+{
+  "metadata": {
+    "description": "Returns a fictional flour quote with price, stock and delivery day.",
+    "tags": [
+      "bakery",
+      "flour",
+      "quotes"
+    ]
+  },
+  "max_steps": 2,
+  "tools": [
+    {
+      "name": "quickbulk_supply",
+      "function": {
+        "description": "Returns a fictional flour quote with price, stock and delivery day.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "quantityKg": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 10000
+            }
+          },
+          "required": [
+            "quantityKg"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tools": [
+        "website_quote_flour"
+      ],
+      "x-handshake-actions": [
+        "website_quote_flour"
+      ],
+      "x-handshake-action": "website_quote_flour",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "quantityKg": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 10000
+          },
+          "totalCents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "stockKg": {
+            "type": "number",
+            "minimum": 0
+          },
+          "deliveryDay": {
+            "type": "string",
+            "enum": [
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday",
+              "Sunday"
+            ]
+          }
+        },
+        "required": [
+          "quantityKg",
+          "totalCents",
+          "currency",
+          "stockKg",
+          "deliveryDay"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

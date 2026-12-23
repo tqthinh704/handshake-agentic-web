@@ -1,25 +1,25 @@
 
 # Handshake
 
-Handshake helps people and agents inspect an Open Agentic Web publication before relying on it. Verify a site, inspect what it declares, save useful networks in a browser-local directory, and try a real peer call with a receipt. The validator and all three demo peers work without an account or model key.
+Handshake shows what an Open Agentic Web site publishes and when a caller stops before running it. The bakery demo, validator and keyless peer examples work without an account or model key. The publication checks target [Open Agentic Web MVP Profile 0.3, 18 November 2026](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md).
 
-## For judges: 2-minute walkthrough
+## For judges
 
-1. Open [Handshake](https://tqthinh704.github.io/handshake-agentic-web/). In the top navigation, click **Verify**. Under **Try a demo**, click **Trail Planner**. The conformance report should show **100/100**, with the `field_units` tool listed under **Published capabilities**. Click **Save to directory**.
-2. Scroll to the top and click **Directory**. Type `trail` in the search field and click **Search directory**. The saved **Trail Planner** card shows the capability and score.
-3. Scroll to the top and click **Peer calls**. Select **Trail Planner**, then click **Run peer agent**. In the `sum_trail_legs` dialog, click **Run read action** to add the two legs (2 and 3 miles). In the `convert_units` dialog, click **Run read action** again to convert 5 miles to kilometers. The **Call receipt** shows `8.04672` km. Under **Call trace**, look for `trail_planner`, **Forward to peer**, and `unit_converter`.
-4. In the call receipt, click **Open Trail Planner**. Click **Call Handshake validator**, then **Run read action** in the `validate_network` dialog. The demo submits its own published bundle and receives a report with a score of `100`.
+1. Open the app and select **Check both suppliers**. The supplier cards show why QuickBulk Supply stopped, with the exact paths and spec link below the verdict. Handshake calculates QuickBulk's advertised total from its public manifest and labels it **Advertised price, not verified**.
+2. In NorthMill Flour's card, select **Approve quote request** to let the bakery's agent ask for a quote. For 25 kg it returns $45.00 USD, 80 kg in stock and Friday delivery. The receipt records the destination, the approval, the action and the supplier that was stopped before its action was called.
+3. Continue down the page to **Ask**, **Verify**, **Directory** and **Peer calls**. Try **Trail Planner** in Verify, save it to the directory and search for `trail`. In Peer calls, approve both read actions for Trail Planner. The receipt records Trail Planner delegating to Field Units and returning 8.04672 km.
+
+The bakery's policy stops on payment or messaging declarations or a conformance error. The owner confirms each eligible quote request, even when a supplier is on the same origin. The policy checks declarations and published structure. Publisher identity and business behavior remain unverified.
 
 ## Run locally
 
 Use Node.js 22.16 or later. From the checkout, run:
 
 ```sh
-cd agentic-web
 node serve.mjs
 ```
 
-Open `http://127.0.0.1:8080/`. The development server serves the static files with CORS headers. The deployed app needs only static hosting.
+Open `http://127.0.0.1:8080/`. The development server serves the files with CORS headers and resolves the three older demos' bundled peer links on the local origin. The deployed app needs only static hosting.
 
 1. In **Verify**, select **Field Units**, **Batch Kitchen**, or **Trail Planner**. Each should report 100/100. Select **Save to directory**.
 2. In **Directory**, search for the demo you saved and export the saved sites as JSON.
@@ -27,14 +27,43 @@ Open `http://127.0.0.1:8080/`. The development server serves the static files wi
 4. Open any demo page and choose **Call Handshake validator**. The demo delegates its own published bundle to Handshake’s front agent and returns a cited report.
 5. For a cross-origin call, run `node serve.mjs 8081` in a second terminal. Choose **Custom peer** and enter `http://127.0.0.1:8081/demo-sites/unit-converter/unit_converter` with `{"value":5,"from":"mi","to":"km"}` as the arguments. Approve the origin and then review the action.
 
+## Supplier sites
+
+Host either [NorthMill Flour](demo-sites/northmill-flour/) or [QuickBulk Supply](demo-sites/quickbulk-supply/) as its own static project root. Each folder has its own action bridge. Its `vercel.json` adds CORS headers to GET requests for the three public JSON files. Use HTTPS outside local development.
+
+Set the hosted site bases or exact network URLs in [suppliers.mjs](suppliers.mjs). The shipped defaults use the bundled folders. Visitors can override either URL and edit the quantity in the demo. A failed connection or server error at the configured URL can use the bundled copy. The result shows the origin that served the checked files. A reached publication that fails the checks still stops the call. Replacement suppliers need a single network, or an exact network URL, with a deterministic read action that accepts `{ quantityKg }` and returns `{ quantityKg, totalCents, currency, stockKg, deliveryDay }` in the same format as the example.
+
 ## Ask Handshake
 
-The chat at the top of the page runs the published network in `handshake.network.json`. Ask about any agentic site by URL. The front agent `validator` can hand off to `inspector`, `directory` and `handshake`, and each answer shows the agents and read actions that ran.
+The chat below the bakery demo runs the published network in `handshake.network.json`. Ask about any agentic site by URL. The front agent `validator` can hand off to `inspector`, `directory` and `handshake`, and each answer shows the agents and read actions that ran.
 
 - **No key:** a script on the page (`chat.mjs`) picks the same published agents and read actions. The badge reads "Scripted mode".
 - **Your key:** enter it under the chat. The page sends each agent's published instructions and tools to your OpenAI-compatible provider, and runs the tool calls in your browser. The key goes only to that provider.
 
-Check the published site with the challenge's own script: `node conformance/check_site.mjs https://tqthinh704.github.io/handshake-agentic-web/`.
+The challenge also provides its own checker. Run `node conformance/check_site.mjs <site-url>` from a checkout of the [official challenge repository](https://github.com/cognizant-ai-labs/agentic-web).
+
+## Command line and CI
+
+```sh
+node cli.mjs demo-sites/northmill-flour --policy strict
+node cli.mjs demo-sites/quickbulk-supply --json --policy strict
+node cli.mjs https://tqthinh704.github.io/handshake-agentic-web/
+```
+
+The checker returns 0 on success, 1 if there is a validation or load error, 2 if a structurally valid publication triggers the strict policy, and 64 for invalid command arguments. It prints structural findings with JSON pointers and MVP sections. A local check reads files under the supplied folder. A live check uses credential-free GETs. Use the browser to check cross-origin access and calls.
+
+After checking out your repository in a workflow, call the composite action at your chosen Handshake revision.
+
+```yaml
+- uses: tqthinh704/handshake-agentic-web@YOUR_HANDSHAKE_REF
+  with:
+    site: ./demo-sites/northmill-flour
+    policy: strict
+```
+
+## Public survey
+
+Run `node tools/survey.mjs` to check a small sample from the official agentic website directory and refresh the aggregate Markdown and JSON reports. The script spaces GET requests by one second. Run `node tools/survey.mjs --raw` to also save per-site results locally in the ignored `tools/survey.raw.json` file. [Markdown report](docs/survey.md) · [JSON report](docs/survey.json) · [Official directory](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/agentic_websites.md)
 
 ## Validate a publication
 
@@ -94,12 +123,12 @@ The shared demo script shows a working call, including the review dialog. The sp
 
 ## Deploy on GitHub Pages
 
-With a Pages workflow, upload `agentic-web/` as the Pages artifact root. For branch publishing, put the **contents** of `agentic-web/` at the root of a dedicated publishing branch or in the configured `/docs` folder. Keep `.nojekyll` and the relative directory layout. In **Settings → Pages**, select the corresponding source and use HTTPS. [GitHub Pages publishing configuration](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+With a Pages workflow, upload the repository root (`.`) as the Pages artifact root. For branch publishing, publish from the root of the branch. Keep `.nojekyll` and the relative directory layout. In **Settings → Pages**, select the corresponding source and use HTTPS. [GitHub Pages publishing configuration](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
-On the public URL, run all three peers and check that the manifest, definitions and link files return an applicable `Access-Control-Allow-Origin` header when fetched from a different browser origin. Confirm that the host allows callers to frame the public read-action bridge. A separate demo deployment needs the shared runtime files and updated links and peer policies for its new layout.
+On the public URL, run the bakery demo and all three peer examples. Check that the manifest, definitions and link files return an applicable `Access-Control-Allow-Origin` header when fetched from another browser origin. Confirm that the host allows callers to frame the public read-action bridge. Field Units, Batch Kitchen and Trail Planner need the shared runtime files and updated links and peer policies if hosted separately.
 
 ## Tests
 
-Run `node --test` from this directory. Where child-process creation is blocked, use `node --test --experimental-test-isolation=none`. The suite covers valid and invalid fixtures, all shipped publications, the keyless multi-hop call and its approval checks, policy, budgets, ranking and provider request scoping.
+Run `node --test` from this directory. Where child-process creation is blocked, use `node --test --experimental-test-isolation=none`. The suite covers the bakery suppliers, approval and origin fallback, strict policy and CLI codes, valid and invalid fixtures, the keyless multi-hop call, budgets, ranking and provider request scoping.
 
 [MIT License](LICENSE)

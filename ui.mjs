@@ -23,7 +23,8 @@ export function ask(dialog, { title, message, args, label }) {
 
 export function browserOperation(base, settings, trace, approval = $("approval"), timeout = 90000) {
   const trustedBridges = new Set(["bridge/action-bridge.html", "demo-sites/unit-converter/bridge/action-bridge.html",
-    "demo-sites/recipe-scaler/bridge/action-bridge.html", "demo-sites/trail-planner/bridge/action-bridge.html"]
+    "demo-sites/recipe-scaler/bridge/action-bridge.html", "demo-sites/trail-planner/bridge/action-bridge.html",
+    "demo-sites/northmill-flour/bridge/action-bridge.html", "demo-sites/quickbulk-supply/bridge/action-bridge.html"]
     .map(path => new URL(path, base).href));
   const ctx = operation({
     timeout,

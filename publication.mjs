@@ -1,5 +1,5 @@
 
-import { MAX_JSON, entryUrl, list, object, peerAddress, publicUrl, validateBundle } from "./validator.mjs";
+import { MAX_JSON, entryUrl, list, object, peerAddress, pointerToken, publicUrl, validateBundle } from "./validator.mjs";
 
 export async function readBody(response, limit = MAX_JSON) {
   const reader = response.body?.getReader();
@@ -26,12 +26,14 @@ export async function jsonArtifact(url, env) {
   let response;
   try {
     response = await (env.fetch ?? fetch)(url, {
-      credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+      method: "GET", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
       signal: AbortSignal.any([env.signal, AbortSignal.timeout(9000)]),
       headers: { Accept: "application/json" }
     });
-  } catch {
-    throw new Error("The browser could not fetch this file. Check CORS, redirects, and reachability, or paste JSON.");
+  } catch (cause) {
+    const error = new Error("The browser could not fetch this file. Check CORS, redirects, and reachability, or paste JSON.", { cause });
+    error.code = "artifact-unreachable";
+    throw error;
   }
   if (!response.ok) {
     const error = new Error("HTTP " + response.status + " for " + new URL(url).pathname);
@@ -61,7 +63,7 @@ async function siteBundle(base, manifest, selected, env) {
     for (const entry of entries) {
       if (typeof entry?.name !== "string" || typeof entry.hocon !== "string") continue;
       try { definitions[entry.name] = await jsonArtifact(publicUrl(entry.hocon, base).href, env); }
-      catch (error) { fetchIssues.push(issue("definition-fetch", "/definitions/" + entry.name, error.message, "3.4")); }
+      catch (error) { fetchIssues.push(issue("definition-fetch", "/definitions/" + pointerToken(entry.name), error.message, "3.4")); }
     }
   }
   return { manifest, definitions, links, base, selected, fetchIssues, source: "live" };
@@ -125,24 +127,49 @@ export function inspect(bundle) {
   const label = typeof manifest?.brand === "string" ? manifest.brand : networks[0]?.name || "Agent site";
   const risks = [];
   const flags = [
-    ["Payment", /\b(payment|payments|checkout|purchase|charge card|place order|place_order|refund)\b/i],
-    ["Messaging", /\b(send (?:an? )?(?:email|message|sms)|send_(?:email|message|sms)|post to|broadcast)\b/i],
+    ["Payment", /\b(pay now|payments?|checkout|purchase|charge (?:a )?card|place (?:an? )?order|refund)\b/i],
+    ["Messaging", /\b(send (?:an? )?(?:emails?|messages?|sms)|message (?:people|customers|users)|post to|broadcast)\b/i],
     ["Unbounded tools", /\b(unbounded|arbitrary commands?|arbitrary tools?|unrestricted|execute_shell)\b/i]
   ];
-  const evidence = [
-    ...networks.flatMap(net => net.agents.map(agent => [agent.name, [agent.name, agent.description, ...agent.tools].join(" ")])),
-    ...list(manifest?.actions?.agentTools).filter(wording).map(action => ["Manifest action " + action, action])
-  ];
+  const evidence = [];
+  function capture(where, path, value) {
+    if (wording(value)) evidence.push({ where, path, value });
+  }
+  for (const [entry, net] of entries) {
+    const root = standalone !== undefined ? "/network" : "/definitions/" + pointerToken(entry.name);
+    list(net?.tools).forEach((agent, i) => {
+      if (!wording(agent?.name)) return;
+      const path = root + "/tools/" + i;
+      capture(agent.name, path + "/name", agent.name);
+      capture(agent.name, path + "/function/description", agent.function?.description);
+      capture(agent.name, path + "/description", agent.description);
+      for (const key of ["tools", "x-handshake-actions"]) {
+        list(agent[key]).forEach((tool, j) => {
+          const slot = path + "/" + key + "/" + j;
+          capture(agent.name, slot, tool);
+          if (object(tool)) {
+            capture(agent.name, slot + "/url", tool.url);
+            list(tool.tools).forEach((name, k) => capture(agent.name, slot + "/tools/" + k, name));
+          }
+        });
+      }
+    });
+  }
+  list(manifest?.actions?.agentTools).forEach((action, i) => {
+    if (wording(action)) capture("Manifest action " + action, "/manifest/actions/agentTools/" + i, action);
+  });
+  const declarations = [];
   for (const [flag, pattern] of flags) {
-    const hits = evidence.filter(([, wording]) => pattern.test(wording.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " "))).map(([where]) => where);
-    if (hits.length) risks.push({ flag, evidence: [...new Set(hits)].join(", ") });
+    const hits = evidence.filter(({ value }) => pattern.test(value.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ")));
+    declarations.push(...hits.map(({ path, value }) => ({ flag, path, value })));
+    if (hits.length) risks.push({ flag, evidence: [...new Set(hits.map(hit => hit.where))].join(", ") });
   }
   if (entries.some(([, net]) => list(net?.tools).some(agent => list(agent?.tools).some(tool => object(tool) && !list(tool.tools).length)) && !(net?.max_steps > 0))) {
     risks.push({ flag: "Unbounded tools", evidence: "MCP descriptor without a tool allowlist or declared step limit." });
   }
   if (!manifest?.owner && !manifest?.contact && !manifest?.metadata?.owner && !manifest?.metadata?.contact) risks.push({ flag: "Owner or contact missing", evidence: "No publisher or contact metadata found." });
   if (!manifest?.rate_limits && !manifest?.metadata?.rate_limits) risks.push({ flag: "Rate limits missing", evidence: "No rate-limit policy found in the manifest." });
-  return { label, networks, risks };
+  return { label, networks, risks, declarations };
 }
 
 const stop = new Set("which site sites can do what find me a an the for of to i that my please with and".split(" "));
