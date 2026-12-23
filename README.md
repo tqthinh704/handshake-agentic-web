@@ -27,6 +27,15 @@ Open `http://127.0.0.1:8080/`. The development server serves the static files wi
 4. Open any demo page and choose **Call Handshake validator**. The demo delegates its own published bundle to Handshake’s front agent and returns a cited report.
 5. For a cross-origin call, run `node serve.mjs 8081` in a second terminal. Choose **Custom peer** and enter `http://127.0.0.1:8081/demo-sites/unit-converter/unit_converter` with `{"value":5,"from":"mi","to":"km"}` as the arguments. Approve the origin and then review the action.
 
+## Ask Handshake
+
+The chat at the top of the page runs the published network in `handshake.network.json`. Ask about any agentic site by URL. The front agent `validator` can hand off to `inspector`, `directory` and `handshake`, and each answer shows the agents and read actions that ran.
+
+- **No key:** a script on the page (`chat.mjs`) picks the same published agents and read actions. The badge reads "Scripted mode".
+- **Your key:** enter it under the chat. The page sends each agent's published instructions and tools to your OpenAI-compatible provider, and runs the tool calls in your browser. The key goes only to that provider.
+
+Check the published site with the challenge's own script: `node conformance/check_site.mjs https://tqthinh704.github.io/handshake-agentic-web/`.
+
 ## Validate a publication
 
 Use a site URL, exact named network URL, or direct JSON artifact URL. The loader reads `agent-manifest.json`, any published `links.json` and the declared definitions. If a host blocks CORS, paste a resolved network JSON for a partial check. An optional site base lets you save a valid pasted bundle with its pasted provenance. For manifest and reference checks without network access, paste this structure with your site’s files as values.

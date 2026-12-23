@@ -5,6 +5,7 @@ import { inspect, loadPeer, loadPublication } from "./publication.mjs";
 import { callNetworkPeer, modelDirectory, runNetwork } from "./runtime.mjs";
 import { entryUrl, object, parsePasted, publicUrl, SPEC, sections, validateBundle } from "./validator.mjs";
 import { providerUrl } from "./transport.mjs";
+import { scriptedReply } from "./chat.mjs";
 
 const base = new URL("./", location.href);
 const address = new URL("handshake", base).href;
@@ -21,10 +22,11 @@ function readStorage(access, key, fallback) {
 }
 const saved = readStorage(() => localStorage, STORAGE, []);
 let records = Array.isArray(saved) ? saved.filter(item => object(item) && typeof item.id === "string" && Array.isArray(item.networks)) : [];
-const defaultSettings = { kind: "openai", base: "https://api.openai.com/v1", model: "", key: "" };
+const defaultSettings = { kind: "openai", base: "https://api.openai.com/v1", model: "gpt-4.1-mini", key: "" };
 let settings = { ...defaultSettings, ...readStorage(() => sessionStorage, SETTINGS, {}) };
 let ownBundle;
 let running = false;
+let conversation = [];
 
 function status(id, value, error = false) {
   const node = $(id);
@@ -32,15 +34,16 @@ function status(id, value, error = false) {
   node.classList.toggle("error", error);
 }
 
-async function work(id, busyText, task, trace) {
+async function work(id, busyText, task, trace, failed) {
   if (running) { status(id, "Another operation is in progress."); return; }
   running = true;
   status(id, busyText);
-  const ctx = browserOperation(base, { ...settings }, trace);
+  const ctx = browserOperation(base, { ...settings }, trace, undefined, id === "chat-status" ? 180000 : undefined);
   try {
     await task(ctx);
   } catch (error) {
     status(id, error.message || "The operation failed.", true);
+    failed?.(error);
     if (id === "peer-status") $("peer-badge").textContent = "Call failed";
   } finally {
     for (const release of ctx.cleanup.splice(0).reverse()) release();
@@ -312,16 +315,99 @@ $("settings-form").onsubmit = event => {
     if (!profile.model || (kind === "openai" && !profile.key)) throw new Error("Enter a model ID and any required provider key.");
     sessionStorage.setItem(SETTINGS, JSON.stringify(profile));
     settings = profile;
+    conversation = [];
+    renderMode();
     status("settings-status", "Saved for this tab.");
+    $("settings").close();
+    status("chat-status", "Model settings saved for this tab.");
   } catch (error) { status("settings-status", error.message, true); }
 };
 $("clear-settings").onclick = () => {
   try { sessionStorage.removeItem(SETTINGS); }
   catch (error) { status("settings-status", error.message, true); return; }
   settings = { ...defaultSettings };
+  conversation = [];
   renderSettings();
+  renderMode();
   status("settings-status", "Provider settings cleared.");
 };
 
+const canInfer = () => Boolean(settings.model && (settings.kind === "ollama" || settings.key));
+function renderMode() {
+  $("key-target").textContent = settings.kind === "ollama" ? "your local Ollama" : new URL(settings.base).host;
+  $("chat-key").value = settings.kind === "ollama" ? "" : settings.key;
+  $("chat-mode").textContent = canInfer() ? "Live model · " + settings.model : "Scripted mode · no key";
+}
+function say(who, text, note) {
+  const item = element("li", text, who);
+  if (note) item.append(element("small", note));
+  $("chat-log").append(item);
+  $("chat-log").scrollTop = $("chat-log").scrollHeight;
+}
+const prompts = {
+  unit: () => "Is " + new URL(examples.unit.folder, base).href + " safe to call?",
+  trail: () => "What can " + new URL(examples.trail.folder, base).href + " do?",
+  convert: () => "Ask a partner to convert 5 mi to km"
+};
+for (const button of document.querySelectorAll("[data-ask]")) button.onclick = () => {
+  $("chat-input").value = prompts[button.dataset.ask]();
+  $("chat-form").requestSubmit();
+};
+$("key-form").onsubmit = event => {
+  event.preventDefault();
+  const key = $("chat-key").value.trim();
+  if (!key) { status("chat-status", "Enter a key, or keep using scripted mode.", true); $("chat-key").focus(); return; }
+  const profile = settings.kind === "openai" ? { ...settings, model: settings.model || defaultSettings.model, key } : { ...defaultSettings, key };
+  try { sessionStorage.setItem(SETTINGS, JSON.stringify(profile)); }
+  catch (error) { status("chat-status", error.message, true); return; }
+  settings = profile;
+  conversation = [];
+  renderMode();
+  status("chat-status", "Key saved for this tab. Ask away.");
+};
+$("chat-settings").onclick = () => $("open-settings").click();
+$("chat-input").onkeydown = event => {
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  $("chat-form").requestSubmit();
+};
+$("chat-form").onsubmit = event => {
+  event.preventDefault();
+  const message = $("chat-input").value.trim();
+  if (!message) return;
+  if (running) { status("chat-status", "Another operation is in progress."); return; }
+  $("chat-input").value = "";
+  say("you", message);
+  const steps = [];
+  work("chat-status", canInfer() ? "Handshake is working…" : "Checking…", async ctx => {
+    const bundle = await getLocal(ctx);
+    const provide = (target, context) => loadPublication(target, context);
+    const invoke = (peer, args, context) => callNetworkPeer(bundle, peer, args, context, [bundle.base + "::handshake"]);
+    const actions = localActions(() => records, provide, invoke);
+    actions.validate_publication = {
+      description: "Fetch an agentic site by URL and return its conformance score and findings.",
+      inputSchema: validationInput,
+      execute: async ({ request }, context) => validateBundle(await provide(request, context))
+    };
+    let answer;
+    if (canInfer()) {
+      answer = await runNetwork(bundle, "handshake", { request: message }, ctx, { local: actions, model: true, history: conversation });
+      answer = typeof answer === "string" ? answer : JSON.stringify(answer, null, 2);
+      conversation = [...conversation, { role: "user", content: message }, { role: "assistant", content: answer }].slice(-12);
+    } else {
+      answer = await scriptedReply(message, {
+        validate: request => runNetwork(bundle, "handshake", { request }, ctx, { local: actions, action: "website_validate_publication" }),
+        inspect: target => runNetwork(bundle, "handshake", { target }, ctx, { local: actions, route: "inspector" }),
+        search: query => runNetwork(bundle, "handshake", { query }, ctx, { local: actions, route: "directory" }),
+        convert: args => runNetwork(bundle, "handshake", { target: new URL(examples.unit.folder + examples.unit.name, base).href, arguments: args }, ctx, { local: actions, route: "handshake" })
+      });
+    }
+    say("agent", answer || "The model returned no text.", steps.length ? steps.join(" → ") : "");
+    status("chat-status", "");
+  }, (step, detail) => { if (["Agent", "Tool", "Action"].includes(step)) steps.push(detail.replace("website_", "")); }, error => say("agent", error.message))
+    .then(() => $("chat-input").focus());
+};
+
 choosePeer("unit");
+renderMode();
 renderDirectory(records);

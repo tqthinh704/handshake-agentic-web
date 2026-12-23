@@ -116,9 +116,11 @@ function trailBridges(url) {
 test("Handshake calls Trail Planner, which forwards the two-leg total to Field Units without a model", async () => {
   const { caller, ctx, files, review, events } = await setup(host + "/handshake");
   delete ctx.settings;
-  const trail = new URL(caller.links.networks.handshake.trail_demo, caller.base);
-  trail.host = new URL(peerHost).host;
-  assert.equal(trail.href, trailBase + "trail_planner");
+  // Published partner links are full https URLs, as other runtimes require. The fixture serves the same path.
+  const published = new URL(caller.links.networks.handshake.trail_demo);
+  assert.equal(published.protocol, "https:");
+  assert.ok(published.pathname.endsWith("/demo-sites/trail-planner/trail_planner"));
+  const trail = new URL(trailBase + "trail_planner");
   const dispatch = (target, args, context) => callNetworkPeer(caller, target, args, context, [caller.base + "::handshake"]);
   const result = await frameEnvironment(trailBridges, () => runNetwork(caller, "handshake",
     { target: trail.href, arguments: trailArgs }, ctx, { local: localActions(() => [], null, dispatch), route: "handshake" }));

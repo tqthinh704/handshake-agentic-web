@@ -13,7 +13,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="top">
     <a class="logo" href="./"><span class="mark" aria-hidden="true"></span>Handshake</a>
-    <nav aria-label="Main navigation"><a href="#scan">Verify</a><a href="#directory">Directory</a><a href="#peers">Peer calls</a></nav>
+    <nav aria-label="Main navigation"><a href="#ask">Ask</a><a href="#scan">Verify</a><a href="#directory">Directory</a><a href="#peers">Peer calls</a></nav>
     <button type="button" id="open-settings" class="secondary settings-open">Model settings</button>
   </header>
   <main id="main" class="shell" tabindex="-1">
@@ -31,6 +31,24 @@
           <div class="branches"><div class="node"><span class="signal"></span> Field Units</div><div class="node"><span class="signal"></span> Batch Kitchen</div><div class="node"><span class="signal"></span> Trail Planner</div></div>
         </div>
         <div class="diagram-caption">Published JSON <span>→</span> Browser execution</div>
+      </div>
+    </section>
+
+    <section id="ask" class="section" aria-labelledby="ask-title" tabindex="-1">
+      <div class="section-heading"><div><p class="eyebrow">ASK THE AGENTS</p><h2 id="ask-title">Ask before you trust a site</h2></div><span class="badge" id="chat-mode">Scripted mode · no key</span></div>
+      <div class="panel chat" id="chat">
+        <ol id="chat-log" class="chat-log" aria-live="polite" aria-label="Conversation"></ol>
+        <div class="examples" role="group" aria-label="Example questions"><button type="button" class="chip" data-ask="unit">Is Field Units safe to call?</button><button type="button" class="chip" data-ask="trail">What can Trail Planner do?</button><button type="button" class="chip" data-ask="convert">Ask a partner: 5 mi in km</button></div>
+        <form id="chat-form">
+          <label for="chat-input">Message Handshake</label>
+          <div class="search-row"><textarea id="chat-input" data-agent-check="input" rows="2" maxlength="8000" required placeholder="Ask about an agent site, e.g. Can I trust https://example.org/agents/ ?"></textarea><button data-agent-check="send">Send</button></div>
+        </form>
+        <p id="chat-status" class="status" role="status"></p>
+        <form id="key-form" class="key-row">
+          <label for="chat-key">API key (optional)</label>
+          <div class="search-row"><input id="chat-key" data-agent-check="key" type="password" autocomplete="off" maxlength="2048" placeholder="OpenAI or any OpenAI-compatible key"><button class="secondary" data-agent-check="key-save">Use key</button></div>
+          <p class="help">Without a key, a script on this page answers from the same agents' read actions. With one, the published network runs on your model. The key stays in this tab and goes only to <span id="key-target">api.openai.com</span>. <button type="button" class="link" id="chat-settings">Change provider or model</button></p>
+        </form>
       </div>
     </section>
 

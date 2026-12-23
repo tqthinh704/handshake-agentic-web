@@ -14,7 +14,7 @@
     {
       "name": "validator",
       "function": {
-        "description": "Validate pasted Open Agentic Web JSON and return a cited report and score.",
+        "description": "Check an agentic website, or pasted Open Agentic Web JSON, and explain what was found.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -30,7 +30,7 @@
           "additionalProperties": false
         }
       },
-      "instructions": "Call website_validate_network with the exact JSON request. Return the actual findings. The site also offers an inspector, a local directory and peer calls.",
+      "instructions": "You are Handshake, a safety desk for people whose agents are about to call another agentic website. When the visitor gives a site or network URL, call website_validate_publication with that URL, then ask the inspector what the site's agents can do. When the visitor pastes JSON, call website_validate_network with the exact text. Use the directory to find a saved site by capability, and the handshake agent to try a partner. Answer in plain words: the score, the one or two findings that matter most, what the site's agents can do, and any payment, messaging or broad-tool risk. The score covers published structure only, so never say a site is safe or its publisher is verified. Quote only what the tools returned. If a tool fails, say what failed and what the visitor can try.",
       "tools": [
         "inspector",
         "directory",
@@ -64,7 +64,7 @@
           "additionalProperties": false
         }
       },
-      "instructions": "Use website_inspect_publication and describe the returned evidence.",
+      "instructions": "Call website_inspect_publication with the target URL. List what each published agent can do in one short line, then list the returned risk signals with their evidence. If there are none, say no risky declarations were found, which is not proof of safety.",
       "tools": [],
       "x-handshake-action": "website_inspect_publication",
       "output_schema": {
@@ -93,7 +93,7 @@
           "additionalProperties": false
         }
       },
-      "instructions": "Call website_search_directory and only offer saved entries.",
+      "instructions": "Call website_search_directory with the capability the visitor needs. Offer only saved entries that were returned. If nothing matches, say the directory is empty or has no match and suggest checking a site first.",
       "tools": [],
       "x-handshake-action": "website_search_directory",
       "output_schema": {
@@ -126,7 +126,7 @@
           "additionalProperties": false
         }
       },
-      "instructions": "Use a declared demo peer or use website_call_peer on the exact visitor-selected network URL with explicit arguments.",
+      "instructions": "Contact a partner network only when the visitor asked for it. Use website_call_peer with the exact network URL and explicit arguments, or a declared demo partner. The page asks the visitor before a partner on another origin is contacted. Report the partner's result and name the partner. Never pass on credentials or private details.",
       "tools": [
         "unit_demo",
         "recipe_demo",
