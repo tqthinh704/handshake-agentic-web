@@ -1,0 +1,28 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/*.test.mjs
+      - name: NorthMill passes the strict policy
+        uses: ./
+        with:
+          site: ./demo-sites/northmill-flour
+      - name: QuickBulk is stopped
+        id: risky
+        continue-on-error: true
+        uses: ./
+        with:
+          site: ./demo-sites/quickbulk-supply
+      - name: Confirm the stop
+        run: test "${{ steps.risky.outcome }}" = failure
