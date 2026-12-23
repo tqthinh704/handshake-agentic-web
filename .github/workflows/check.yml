@@ -18,11 +18,13 @@ jobs:
         uses: ./
         with:
           site: ./demo-sites/northmill-flour
+          policy: strict
       - name: QuickBulk is stopped
         id: risky
         continue-on-error: true
         uses: ./
         with:
           site: ./demo-sites/quickbulk-supply
+          policy: strict
       - name: Confirm the stop
         run: test "${{ steps.risky.outcome }}" = failure
