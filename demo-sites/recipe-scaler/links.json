@@ -2,7 +2,7 @@
   "version": 1,
   "networks": {
     "recipe_scaler": {
-      "handshake_validator": "../../handshake"
+      "handshake_validator": "https://tqthinh704.github.io/handshake-agentic-web/handshake"
     }
   }
 }

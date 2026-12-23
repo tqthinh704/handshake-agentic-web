@@ -53,7 +53,7 @@ const cases = [
   ["missing-reference", (_, m, n, a) => a.tools.push("absent")],
   ["tool-url", (_, m, n, a) => a.tools.push({ url: "/mcp" })],
   ["mcp-tools", (_, m, n, a) => a.tools.push({ url: "https://peer.example/mcp", tools: "read" })],
-  ["policy-blocked", (_, m, n, a) => a.tools.push("https://blocked.example/thing")],
+  ["policy-blocked", (_, m, n, a) => { m.peer_policy = { deny_origins: ["https://blocked.example"] }; a.tools.push("https://blocked.example/thing"); }],
   ["unbound-link", (_, m, n, a) => { n.link_slots = { transit: {} }; a.tools.push("transit"); }],
   ["executable-extension", (_, m, n, a) => a.coded_tool = "not-executed"],
   ["links-shape", x => x.links.version = 2],
@@ -134,7 +134,7 @@ const sites = [
   ["../demo-sites/trail-planner/", "trail_planner"]
 ];
 for (const [folder, name] of sites) test("publication validates cleanly: " + name, async () => {
-  const base = new URL("https://example.org/project/" + (folder === "../" ? "" : folder.slice(3)));
+  const base = new URL("https://tqthinh704.github.io/handshake-agentic-web/" + (folder === "../" ? "" : folder.slice(3)));
   const manifest = await read(folder + "agent-manifest.json");
   const definition = await read(folder + name + ".network.json");
   const links = await read(folder + "links.json");
@@ -261,4 +261,16 @@ test("model-driven peer streams tool calls and delegates with the caller router"
   assert.equal(await callNetworkPeer(caller, site + "/test", { request: "Delegate this" }, ctx), "Delegated: Child result");
   assert.equal(payloads[2].messages.at(-1).content, '"Child result"');
   assert.ok(payloads.every(item => item.model === "tool-model" && item.stream));
+});
+
+test("pasted files without a site address get a policy warning only for a denied origin", async () => {
+  const folder = "../demo-sites/trail-planner/";
+  const manifest = await read(folder + "agent-manifest.json");
+  const definitions = { trail_planner: await read(folder + "trail_planner.network.json") };
+  const links = await read(folder + "links.json");
+  const codes = bundle => validateBundle(bundle).issues.map(item => item.code);
+  assert.deepEqual(codes({ manifest, definitions, links }), []);
+  const denied = { ...manifest, peer_policy: { deny_origins: ["https://tqthinh704.github.io"] } };
+  assert.ok(codes({ manifest: denied, definitions, links }).includes("policy-blocked"));
+  assert.ok(codes({ manifest, definitions, links, base: "https://elsewhere.example/" }).includes("policy-blocked"));
 });

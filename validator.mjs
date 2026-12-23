@@ -39,6 +39,8 @@ function artifact(value, base) {
   try { return !publicUrl(value, base).hash; } catch { return false; }
 }
 
+const UNKNOWN_BASE = "https://example.invalid/";
+
 export function policyAllows(manifest, base, target) {
   const origin = publicUrl(target, base).origin;
   const policy = manifest.peer_policy;
@@ -155,7 +157,9 @@ function checkNetwork(net, entry, bundle, root, issue) {
       try { url = publicUrl(target, bound ? base : undefined); if (!descriptor) peerAddress(url.href); }
       catch { return issue("error", "tool-url", path, "Use a valid peer network URL or an MCP descriptor with an absolute url.", "3.2"); }
       if (descriptor && own(tool, "tools") && !strings(tool.tools)) issue("error", "mcp-tools", path + "/tools", "The MCP allowlist must be an array of names.", "2.1");
-      if (manifest && !policyAllows(manifest, base, url.href)) issue("warning", "policy-blocked", path, "The published peer policy blocks this destination.", "3.2");
+      // Pasted files may not say where the site lives, so only an explicit denial is certain.
+      const blocked = manifest && (base === UNKNOWN_BASE ? list(manifest.peer_policy?.deny_origins).includes(url.origin) : !policyAllows(manifest, base, url.href));
+      if (blocked) issue("warning", "policy-blocked", path, "The published peer policy blocks this destination.", "3.2");
     } else if (typeof tool === "string" && (own(net.link_slots, tool) || list(manifest?.linking?.imports).some(slot => slot?.name === tool || slot?.slot === tool))) {
       issue("warning", "unbound-link", path, "This peer slot needs a caller-owned binding.", "3.3");
     } else {
@@ -164,7 +168,7 @@ function checkNetwork(net, entry, bundle, root, issue) {
   }));
 }
 
-export function validateBundle({ manifest, definitions, links, base = "https://example.invalid/", source = "pasted", standalone, selected, fetchIssues = [] }) {
+export function validateBundle({ manifest, definitions, links, base = UNKNOWN_BASE, source = "pasted", standalone, selected, fetchIssues = [] }) {
   const issues = [...fetchIssues];
   const issue = (severity, code, path, message, section) => issues.push({ severity, code, path, message, section });
   const partial = standalone !== undefined;

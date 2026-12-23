@@ -18,7 +18,11 @@ function publicationFetch(fileRequests) {
     fileRequests.push(url);
     assert.equal(init.credentials, "omit");
     assert.equal(init.headers.Authorization, undefined);
-    try { return Response.json(JSON.parse(await readFile(new URL(path, site), "utf8"))); }
+    try {
+      // Partner links are published as full URLs. A copy hosted elsewhere names its own host.
+      const text = await readFile(new URL(path, site), "utf8");
+      return Response.json(JSON.parse(text.replaceAll("https://tqthinh704.github.io/handshake-agentic-web", new URL(url).origin)));
+    }
     catch (error) {
       if (error.code === "ENOENT") return new Response(null, { status: 404 });
       throw error;

@@ -2,8 +2,8 @@
   "version": 1,
   "networks": {
     "trail_planner": {
-      "field_units": "../unit-converter/unit_converter",
-      "handshake_validator": "../../handshake"
+      "field_units": "https://tqthinh704.github.io/handshake-agentic-web/demo-sites/unit-converter/unit_converter",
+      "handshake_validator": "https://tqthinh704.github.io/handshake-agentic-web/handshake"
     }
   }
 }
