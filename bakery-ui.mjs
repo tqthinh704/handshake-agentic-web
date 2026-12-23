@@ -116,6 +116,17 @@ function focusResult(target, block = "nearest") {
   target.scrollIntoView({ block, behavior: "auto" });
 }
 
+let cancelWaiting;
+
+export const quoteIsWaiting = () => Boolean(cancelWaiting);
+
+/** Ends a quote request that is waiting for the owner, so another operation can start. */
+export function releaseWaitingQuote() {
+  if (!cancelWaiting) return false;
+  cancelWaiting();
+  return true;
+}
+
 function confirmQuote(card, { origin, quantityKg, action }, signal) {
   signal.throwIfAborted();
   const area = element("div", undefined, "bakery-consent");
@@ -127,13 +138,23 @@ function confirmQuote(card, { origin, quantityKg, action }, signal) {
   area.append(element("p", "Your agent will send " + quantityKg + " kg to " + origin + ". Approval covers only the read action " +
     action + "."), controls);
   card.append(area);
-  return new Promise(resolve => {
+  return new Promise((resolve, reject) => {
     const abort = () => finish(false);
-    function finish(approved) {
+    function close() {
+      cancelWaiting = undefined;
       signal.removeEventListener("abort", abort);
       area.remove();
+    }
+    function finish(approved) {
+      close();
       resolve(approved);
     }
+    cancelWaiting = () => {
+      close();
+      const verdict = card.querySelector(".bakery-pass, .bakery-hold");
+      if (verdict) verdict.textContent = "Not called";
+      reject(new Error("Quote request closed without a call. You started something else."));
+    };
     approve.onclick = () => finish(true);
     decline.onclick = abort;
     signal.addEventListener("abort", abort, { once: true });
@@ -164,7 +185,7 @@ export function mountBakery(base, work, status) {
   };
   form.onsubmit = event => {
     event.preventDefault();
-    if (start.hasAttribute("aria-disabled")) return;
+    if (start.hasAttribute("aria-disabled") && !cancelWaiting) return;
     const demo = event.submitter === tryHold;
     const selected = demo ? [holdSupplier] : suppliers.map((supplier, i) => ({ ...supplier, url: urls[i].value.trim() || supplier.url }));
     const quantityKg = quantity.valueAsNumber;

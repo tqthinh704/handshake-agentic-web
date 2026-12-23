@@ -6,7 +6,7 @@ import { callNetworkPeer, modelDirectory, runNetwork } from "./runtime.mjs";
 import { entryUrl, object, parsePasted, publicUrl, SPEC, sections, validateBundle } from "./validator.mjs";
 import { providerUrl } from "./transport.mjs";
 import { scriptedReply } from "./chat.mjs";
-import { mountBakery } from "./bakery-ui.mjs";
+import { mountBakery, quoteIsWaiting, releaseWaitingQuote } from "./bakery-ui.mjs";
 
 const base = new URL("./", location.href);
 const address = new URL("handshake", base).href;
@@ -26,7 +26,9 @@ let records = Array.isArray(saved) ? saved.filter(item => object(item) && typeof
 const defaultSettings = { kind: "openai", base: "https://api.openai.com/v1", model: "gpt-4.1-mini", key: "" };
 let settings = { ...defaultSettings, ...readStorage(() => sessionStorage, SETTINGS, {}) };
 let ownBundle;
-let running = false;
+let running;
+// The bakery limit covers the time its owner takes to decide.
+const timeouts = { "bakery-status": 600000, "chat-status": 180000 };
 let conversation = [];
 
 function status(id, value, error = false) {
@@ -36,10 +38,12 @@ function status(id, value, error = false) {
 }
 
 async function work(id, busyText, task, trace, failed) {
+  if (running && releaseWaitingQuote()) await running;
   if (running) { status(id, "Another operation is in progress."); return; }
-  running = true;
+  let finished;
+  running = new Promise(resolve => { finished = resolve; });
   status(id, busyText);
-  const ctx = browserOperation(base, id === "bakery-status" ? null : { ...settings }, trace, undefined, id === "chat-status" ? 180000 : undefined);
+  const ctx = browserOperation(base, id === "bakery-status" ? null : { ...settings }, trace, undefined, timeouts[id]);
   try {
     await task(ctx);
   } catch (error) {
@@ -48,7 +52,8 @@ async function work(id, busyText, task, trace, failed) {
     if (id === "peer-status") $("peer-badge").textContent = "Call failed";
   } finally {
     for (const release of ctx.cleanup.splice(0).reverse()) release();
-    running = false;
+    running = undefined;
+    finished();
   }
 }
 
@@ -394,7 +399,7 @@ $("chat-form").onsubmit = event => {
   event.preventDefault();
   const message = $("chat-input").value.trim();
   if (!message) return;
-  if (running) { status("chat-status", "Another operation is in progress."); return; }
+  if (running && !quoteIsWaiting()) { status("chat-status", "Another operation is in progress."); return; }
   $("chat-input").value = "";
   say("you", message);
   const steps = [];
