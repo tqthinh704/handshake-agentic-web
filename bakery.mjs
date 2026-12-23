@@ -65,18 +65,18 @@ export async function runBakery({ suppliers, base, quantityKg, ctx, onCheck, onC
       onCheck(supplier, { error: error.message });
       continue;
     }
-    if (check.policy.stopped) stoppedSuppliers.push(check.inspection.label);
+    if (check.policy.stopped) stoppedSuppliers.push({ label: check.inspection.label, policy: check.policy });
     else if (check.compatible) candidates.push({ supplier, check });
     onCheck(supplier, { ...check, advertisedPrice: advertisedPrice(check.publication.manifest, quantityKg) });
   }
   onChecksComplete?.();
   for (const { supplier, check } of candidates) {
     ctx.signal.throwIfAborted();
-    const { publication, network, inspection, action, report } = check;
+    const { publication, network, inspection, action, report, policy } = check;
     const origin = new URL(network.address).origin;
     const args = { quantityKg };
     const actionName = action.slice("website_".length);
-    if (!await confirmQuote({ label: inspection.label, origin, quantityKg }, supplier)) {
+    if (!await confirmQuote({ label: inspection.label, origin, quantityKg, action: actionName }, supplier)) {
       onQuote(supplier, { declined: true });
       continue;
     }
@@ -84,6 +84,7 @@ export async function runBakery({ suppliers, base, quantityKg, ctx, onCheck, onC
     const quoteContext = {
       ...ctx,
       trace: (step, detail) => trace.push({ step, detail }),
+      // A quote approval is scoped to one action and its reviewed input.
       review: (destination, name, input) => destination === origin && name === actionName &&
         input.quantityKg === quantityKg && Object.keys(input).length === 1
     };
@@ -94,7 +95,7 @@ export async function runBakery({ suppliers, base, quantityKg, ctx, onCheck, onC
       if (quote.quantityKg !== quantityKg) throw new Error("The quote returned a different quantity.");
       onQuote(supplier, { quote, receipt: {
         caller: bakeryAgent, supplier: inspection.label, destination: network.address,
-        action: actionName, quantityKg, score: report.score, receivedAt: new Date().toISOString(), trace,
+        action: actionName, quantityKg, policy, score: report.score, receivedAt: new Date().toISOString(), trace,
         stoppedSuppliers: [...stoppedSuppliers]
       } });
     } catch (error) {

@@ -5,7 +5,7 @@ inputs:
     description: HTTPS site URL or folder in the calling workspace
     required: true
   policy:
-    description: Set to strict to stop on declared payment or messaging
+    description: Strict mode reports a hold (exit 2) for payment or messaging beyond a read request. Conformance errors stop the check with exit 1.
     required: false
     default: ''
 runs:

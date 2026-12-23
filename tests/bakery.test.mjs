@@ -7,7 +7,7 @@ import { quoteFlour as quickbulkQuote } from "../demo-sites/quickbulk-supply/bri
 import { strictPolicy } from "../policy.mjs";
 import { inspect } from "../publication.mjs";
 import { operation } from "../runtime.mjs";
-import { suppliers } from "../suppliers.mjs";
+import { holdSupplier, suppliers } from "../suppliers.mjs";
 import { validateBundle } from "../validator.mjs";
 
 const base = "https://bakery.example/";
@@ -40,6 +40,7 @@ test("NorthMill has a clean publication and a deterministic standalone quote", a
   assert.equal(check.report.score, 100);
   assert.equal(check.compatible, true);
   assert.equal(check.policy.stopped, false);
+  assert.equal(check.policy.held, false);
   assert.equal(check.network.address, base + "demo-sites/northmill-flour/northmill_flour");
   assert.deepEqual(northmillQuote({ quantityKg: 25 }), {
     quantityKg: 25, totalCents: 4500, currency: "USD", stockKg: 80, deliveryDay: "Friday"
@@ -50,6 +51,8 @@ test("NorthMill has a clean publication and a deterministic standalone quote", a
 test("QuickBulk is cheaper in its standalone quote code and publishes one real error and two declarations", async () => {
   const check = await checkSupplier(quickbulk, base, setup().ctx);
   assert.equal(check.report.errors, 1);
+  assert.equal(check.policy.stopped, true);
+  assert.equal(check.policy.held, false);
   assert.deepEqual(check.policy.findings.map(({ code, path, section }) => [code, path, section]), [
     ["agent-instructions", "/definitions/quickbulk_supply/tools/0/instructions", "2.1"]
   ]);
@@ -67,19 +70,22 @@ test("QuickBulk is cheaper in its standalone quote code and publishes one real e
   }
 });
 
-test("strict policy stops independently for payments, messaging and conformance errors", async () => {
+test("strict policy holds for either extra capability and stops on a conformance error", async () => {
   const { publication } = await checkSupplier(northmill, base, setup().ctx);
   for (const action of ["charge_payment", "sendMessage"]) {
     publication.manifest.actions.agentTools[1] = action;
     const report = validateBundle(publication);
     assert.equal(report.errors, 0);
     const policy = strictPolicy(report, inspect(publication));
-    assert.equal(policy.stopped, true);
+    assert.equal(policy.stopped, false);
+    assert.equal(policy.held, true);
     assert.equal(policy.declarations[0].value, action);
   }
   publication.manifest.actions.agentTools.pop();
   delete publication.definitions.northmill_flour.tools[0].instructions;
-  assert.equal(strictPolicy(validateBundle(publication), inspect(publication)).stopped, true);
+  const policy = strictPolicy(validateBundle(publication), inspect(publication));
+  assert.equal(policy.stopped, true);
+  assert.equal(policy.held, false);
 });
 
 test("runtime does not call a stopped supplier or an eligible supplier the owner declines", async () => {
@@ -101,11 +107,31 @@ test("runtime does not call a stopped supplier or an eligible supplier the owner
   });
   assert.deepEqual(transitions, [
     [northmill.name, false], [quickbulk.name, true],
-    { label: northmill.name, origin: "https://bakery.example", quantityKg: 12.5 },
+    { label: northmill.name, origin: "https://bakery.example", quantityKg: 12.5, action: "quote_flour" },
     [northmill.name, true]
   ]);
   assert.equal(urls.length, 6);
   assert.ok(urls.every(url => url.endsWith(".json")));
+});
+
+test("the conforming fictional QuickBulk variant stays on hold until the owner decides and can be skipped", async () => {
+  const { ctx, urls } = setup();
+  const states = [];
+  ctx.consume = type => assert.notEqual(type, "peer");
+  await runBakery({
+    suppliers: [holdSupplier], base, quantityKg: 25, ctx,
+    onCheck(_, check) {
+      assert.equal(check.compatible, true);
+      assert.equal(check.report.score, 100);
+      assert.equal(check.policy.stopped, false);
+      assert.deepEqual(check.policy.declarations.map(({ flag }) => flag), ["Payment", "Messaging"]);
+      states.push(check.policy.held);
+    },
+    confirmQuote({ action }) { states.push(action); return false; },
+    onQuote(_, result) { states.push(result.declined); }
+  });
+  assert.deepEqual(states, [true, "quote_flour", true]);
+  assert.equal(urls.length, 3);
 });
 
 test("advertised totals come from public files and scale without calling a quote action", async () => {

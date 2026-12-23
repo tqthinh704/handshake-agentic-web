@@ -1,15 +1,16 @@
 
 # Handshake
 
-Handshake shows what an Open Agentic Web site publishes and when a caller stops before running it. The bakery demo, validator and keyless peer examples work without an account or model key. The publication checks target [Open Agentic Web MVP Profile 0.3, 18 November 2026](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md).
+Handshake checks what an Open Agentic Web site publishes before an agent calls it. The bakery demo, validator and keyless peer examples work without an account or model key. The publication checks target [Open Agentic Web MVP Profile 0.3, 18 November 2026](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md).
 
 ## For judges
 
-1. Open the app and select **Check both suppliers**. The supplier cards show why QuickBulk Supply stopped, with the exact paths and spec link below the verdict. Handshake calculates QuickBulk's advertised total from its public manifest and labels it **Advertised price, not verified**.
+1. Open the app and select **Check both suppliers**. QuickBulk Supply leaves out required instructions, so its quote call stops. Its card shows that finding before the payment and messaging declarations, with the paths and spec link below the verdict. Handshake calculates the advertised total from QuickBulk's public manifest and labels it **Advertised price, not verified**.
 2. In NorthMill Flour's card, select **Approve quote request** to let the bakery's agent ask for a quote. For 25 kg it returns $45.00 USD, 80 kg in stock and Friday delivery. The receipt records the destination, the approval, the action and the supplier that was stopped before its action was called.
-3. Continue down the page to **Ask**, **Verify**, **Directory** and **Peer calls**. Try **Trail Planner** in Verify, save it to the directory and search for `trail`. In Peer calls, approve both read actions for Trail Planner. The receipt records Trail Planner delegating to Field Units and returning 8.04672 km.
+3. Select **Try the hold example (fictional demo)** to check QuickBulk with its instructions fixed. The card says **Needs your decision** and names the payment and messaging capabilities. Approve the quote read or skip the supplier.
+4. Continue down the page to **Ask**, **Verify**, **Directory** and **Peer calls**. Try **Trail Planner** in Verify, save it to the directory and search for `trail`. In Peer calls, approve both read actions for Trail Planner. The receipt records Trail Planner delegating to Field Units and returning 8.04672 km.
 
-The bakery's policy stops on payment or messaging declarations or a conformance error. The owner confirms each eligible quote request, even when a supplier is on the same origin. The policy checks declarations and published structure. Publisher identity and business behavior remain unverified.
+A conformance error stops the call before approval is offered. A conforming supplier that declares payment or messaging beyond the price request goes on hold for the owner's decision. A conforming supplier with neither declaration gets the normal approval. In both approval paths, the runtime permits only the reviewed read action with the approved arguments. The policy checks declarations and published structure. Publisher identity and business behavior remain unverified.
 
 ## Run locally
 
@@ -38,7 +39,7 @@ Set the hosted site bases or exact network URLs in [suppliers.mjs](suppliers.mjs
 The chat below the bakery demo runs the published network in `handshake.network.json`. Ask about any agentic site by URL. The front agent `validator` can hand off to `inspector`, `directory` and `handshake`, and each answer shows the agents and read actions that ran.
 
 - **No key:** a script on the page (`chat.mjs`) picks the same published agents and read actions. The badge reads "Scripted mode".
-- **Your key:** enter it under the chat. The page sends each agent's published instructions and tools to your OpenAI-compatible provider, and runs the tool calls in your browser. The key goes only to that provider.
+- **Your key:** enter it under the chat. The page sends each agent's published instructions and tools to the OpenAI-compatible endpoint named in the key notice and runs the tool calls in your browser. The key goes only to that endpoint.
 
 The challenge also provides its own checker. Run `node conformance/check_site.mjs <site-url>` from a checkout of the [official challenge repository](https://github.com/cognizant-ai-labs/agentic-web).
 
@@ -47,10 +48,11 @@ The challenge also provides its own checker. Run `node conformance/check_site.mj
 ```sh
 node cli.mjs demo-sites/northmill-flour --policy strict
 node cli.mjs demo-sites/quickbulk-supply --json --policy strict
+node cli.mjs demo-sites/quickbulk-hold --policy strict
 node cli.mjs https://tqthinh704.github.io/handshake-agentic-web/
 ```
 
-The checker returns 0 on success, 1 if there is a validation or load error, 2 if a structurally valid publication triggers the strict policy, and 64 for invalid command arguments. It prints structural findings with JSON pointers and MVP sections. A local check reads files under the supplied folder. A live check uses credential-free GETs. Use the browser to check cross-origin access and calls.
+The CLI and GitHub Action use exit code 1 for a validation or load error. With strict policy, they use 2 for a hold when a conforming publication declares payment or messaging beyond a read request. The CLI returns 0 for a successful check and 64 for invalid arguments. It prints structural findings with JSON pointers and MVP sections and lists the flagged declarations in strict mode. A local check reads files under the supplied folder. A live check uses credential-free GETs. Use the browser to check cross-origin access and calls.
 
 After checking out your repository in a workflow, call the composite action at your chosen Handshake revision.
 

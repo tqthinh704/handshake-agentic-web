@@ -43,6 +43,7 @@ h3 { font-size: 1.17rem; letter-spacing: -.02em; }
 .bakery-controls { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem; }
 .bakery-controls input { width: 8.5rem; }
 .bakery-controls button { min-height: 44px; }
+#bakery-try-hold { text-align: left; }
 .bakery-settings { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .8rem; }
 .bakery-settings summary, .bakery-card summary { cursor: pointer; color: var(--signal); }
 .bakery-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); align-items: start; gap: .8rem; margin-top: .8rem; }
@@ -51,9 +52,9 @@ h3 { font-size: 1.17rem; letter-spacing: -.02em; }
 .bakery-card { overflow-wrap: anywhere; }
 .bakery-card .findings { color: var(--muted); font-size: .84rem; }
 .bakery-card .findings code { font-size: inherit; }
-.bakery-stop { color: var(--hot); font-weight: 700; }
+.bakery-stop, .bakery-hold { color: var(--hot); font-weight: 700; }
 .bakery-pass { color: var(--signal); font-weight: 700; }
-.bakery-card > .bakery-stop, .bakery-card > .bakery-pass { margin: .5rem 0 .75rem; }
+.bakery-card > .bakery-stop, .bakery-card > .bakery-hold, .bakery-card > .bakery-pass { margin: .5rem 0 .75rem; }
 .bakery-offer { margin: .65rem 0; }
 .bakery-offer span { display: block; color: var(--muted); font-size: .85rem; }
 .bakery-offer strong { font-size: 1.25rem; }
@@ -84,6 +85,7 @@ button:disabled, button[aria-disabled="true"] { cursor: default; }
 .switch { background: transparent; color: var(--muted); min-height: 38px; }
 .switch[aria-pressed="true"], .chip[aria-pressed="true"] { color: var(--signal); background: #203a31; border-color: var(--signal); text-decoration: underline; text-underline-offset: .2em; }
 .help, .status { color: var(--muted); font-size: .91rem; margin: .55rem 0 .85rem; }
+#key-target, #settings-target { overflow-wrap: anywhere; }
 .status { margin-bottom: 0; overflow-wrap: anywhere; }
 .status.error { color: var(--hot); }
 .status:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

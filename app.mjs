@@ -1,5 +1,5 @@
 
-import { $, browserOperation, element } from "./ui.mjs";
+import { $, browserOperation, element, providerNotice } from "./ui.mjs";
 import { localActions, validationInput } from "./actions.mjs";
 import { inspect, loadPeer, loadPublication } from "./publication.mjs";
 import { callNetworkPeer, modelDirectory, runNetwork } from "./runtime.mjs";
@@ -299,6 +299,12 @@ function renderSettings() {
   $("model").value = settings.model;
   $("key").value = settings.key;
   $("key-field").hidden = settings.kind === "ollama";
+  renderSettingsNotice();
+}
+function renderSettingsNotice() {
+  $("settings-target").textContent = providerNotice({
+    kind: $("provider-kind").value, base: $("provider-base").value.trim()
+  });
 }
 $("open-settings").onclick = () => { renderSettings(); status("settings-status", ""); $("settings").showModal(); };
 $("close-settings").onclick = () => $("settings").close();
@@ -307,8 +313,12 @@ $("provider-kind").onchange = () => {
   $("provider-base").value = local ? "http://127.0.0.1:11434/v1" : defaultSettings.base;
   $("key").value = "";
   $("key-field").hidden = local;
+  renderSettingsNotice();
 };
-$("provider-base").oninput = () => { $("key").value = ""; };
+$("provider-base").oninput = () => {
+  $("key").value = "";
+  renderSettingsNotice();
+};
 $("settings-form").onsubmit = event => {
   event.preventDefault();
   const kind = $("provider-kind").value;
@@ -336,8 +346,11 @@ $("clear-settings").onclick = () => {
 };
 
 const canInfer = () => Boolean(settings.model && (settings.kind === "ollama" || settings.key));
+const inlineKeyProfile = key => settings.kind === "ollama" ? { ...defaultSettings, key } :
+  { ...settings, model: settings.model || defaultSettings.model, key };
 function renderMode() {
-  $("key-target").textContent = settings.kind === "ollama" ? "your local Ollama" : new URL(settings.base).host;
+  $("key-target").textContent = providerNotice(settings) + (settings.kind === "ollama" ?
+    " Using a key here switches to " + providerUrl(inlineKeyProfile("")) + "." : "");
   $("chat-key").value = settings.kind === "ollama" ? "" : settings.key;
   $("chat-mode").textContent = canInfer() ? "Live model · " + settings.model : "Scripted mode · no key";
 }
@@ -360,8 +373,11 @@ $("key-form").onsubmit = event => {
   event.preventDefault();
   const key = $("chat-key").value.trim();
   if (!key) { status("chat-status", "Enter a key, or keep using scripted mode.", true); $("chat-key").focus(); return; }
-  const profile = settings.kind === "openai" ? { ...settings, model: settings.model || defaultSettings.model, key } : { ...defaultSettings, key };
-  try { sessionStorage.setItem(SETTINGS, JSON.stringify(profile)); }
+  const profile = inlineKeyProfile(key);
+  try {
+    providerUrl(profile);
+    sessionStorage.setItem(SETTINGS, JSON.stringify(profile));
+  }
   catch (error) { status("chat-status", error.message, true); return; }
   settings = profile;
   conversation = [];

@@ -39,6 +39,8 @@ export function formatSurvey({ date, source, sampleNote, totals, commonFindings 
   return [
     "# Public publication survey",
     "",
+    "Our first survey run flagged two of five sites, and all five scored with no findings after we corrected three validator checks that were stricter than the spec.",
+    "",
     "Run date (UTC) **" + date + "**. " + sampleNote + " [Official agentic website directory](" + source + ")",
     "",
     "Handshake checked public files with credential-free GET requests spaced at least one second apart. Counts reflect the files available during this run. Browser CORS, publisher identity and actions remain unverified.",

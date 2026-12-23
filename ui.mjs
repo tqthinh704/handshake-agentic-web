@@ -1,5 +1,6 @@
 
 import { operation } from "./runtime.mjs";
+import { providerUrl } from "./transport.mjs";
 
 export const $ = id => document.getElementById(id);
 export function element(tag, text, className) {
@@ -7,6 +8,15 @@ export function element(tag, text, className) {
   if (text !== undefined) node.textContent = text;
   if (className) node.className = className;
   return node;
+}
+
+export function providerNotice(settings) {
+  let destination;
+  try { destination = providerUrl(settings); }
+  catch { return "Enter a valid provider base URL to see the request destination."; }
+  return settings.kind === "ollama"
+    ? "Model requests go to " + destination + " without a key."
+    : "The key stays in this tab and is sent only to " + destination + ".";
 }
 
 export function ask(dialog, { title, message, args, label }) {

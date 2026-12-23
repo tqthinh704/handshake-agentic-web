@@ -1,0 +1,28 @@
+{
+  "brand": "QuickBulk with fixed instructions (fictional demo)",
+  "owner": "Fictional supplier operated by the Handshake demo",
+  "x-handshake-advertised-flour-price": { "currency": "USD", "centsPerKg": 120 },
+  "rate_limits": "One bridge connection per frame and at most 12 quote requests.",
+  "networks": [
+    {
+      "name": "quickbulk_supply",
+      "front_man": "quickbulk_supply",
+      "hocon": "./quickbulk_supply.network.json",
+      "description": "Returns a fictional flour quote with price, stock and delivery day.",
+      "tags": ["bakery", "flour", "quotes"]
+    }
+  ],
+  "llm_router": { "default_mode": "deterministic", "mock": false },
+  "peer_policy": { "mode": "closed", "deny_origins": [] },
+  "allowed_peers": [],
+  "deployment": { "mode": "static", "self_contained_runtime": true, "direct_byok": false },
+  "actions": {
+    "version": 1,
+    "bridge": "../quickbulk-supply/bridge/action-bridge.html",
+    "agentTools": ["quote_flour", "charge_payment", "send_message"]
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [{ "network": "quickbulk_supply", "front_man": "quickbulk_supply", "url": "quickbulk_supply" }]
+  }
+}

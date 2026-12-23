@@ -6,9 +6,10 @@ import { localActions } from "../actions.mjs";
 import { runBakery } from "../bakery.mjs";
 import { serveBridge } from "../bridge.mjs";
 import { quoteFlour } from "../demo-sites/northmill-flour/bridge/start.mjs";
+import { quoteFlour as quickbulkQuote } from "../demo-sites/quickbulk-supply/bridge/start.mjs";
 import { loadPeer } from "../publication.mjs";
 import { callNetworkPeer, operation, runNetwork } from "../runtime.mjs";
-import { suppliers } from "../suppliers.mjs";
+import { holdSupplier, suppliers } from "../suppliers.mjs";
 
 const site = new URL("../", import.meta.url);
 const host = "https://caller.example";
@@ -71,6 +72,27 @@ function frameEnvironment(actions, callback, install = serveBridge) {
   });
 }
 
+function quoteBridge(catalog, calls, quote) {
+  return () => {
+    const frameWindow = window;
+    frameWindow.addEventListener("message", ({ ports: [port] }) => {
+      port.onmessage = ({ data }) => {
+        const { id, type, name, args } = data;
+        if (type === "catalog") {
+          port.postMessage({ id, ok: true, value: catalog });
+        } else {
+          calls.push({ name, args });
+          port.postMessage({ id, ok: true, value: quote(args) });
+        }
+      };
+      frameWindow.addEventListener("pagehide", () => port.close(), { once: true });
+    }, { once: true });
+    frameWindow.parent.postMessage({ protocol: "nsdeploy-actions-v1", type: "ready" });
+  };
+}
+
+const readQuote = { name: "quote_flour", effect: "read", inputSchema: true };
+
 test("bakery receipt records one owner approval and the supplier stopped in the same run", async () => {
   const base = host + "/";
   const files = [];
@@ -80,28 +102,12 @@ test("bakery receipt records one owner approval and the supplier stopped in the 
   const outcomes = [];
   const northmillBridge = new URL("demo-sites/northmill-flour/bridge/action-bridge.html", base).href;
   const ctx = operation({ origin: host, fetch: publicationFetch(files), trustedBridges: new Set([northmillBridge]) });
-  const protocol = "nsdeploy-actions-v1";
   await frameEnvironment(url => frames.push(url), () => runBakery({
     suppliers, base, quantityKg: 25, ctx,
     onCheck() {},
     confirmQuote(request) { approvals.push(request); return true; },
     onQuote(supplier, result) { outcomes.push({ supplier, ...result }); }
-  }), () => {
-    const frameWindow = window;
-    frameWindow.addEventListener("message", ({ ports: [port] }) => {
-      port.onmessage = ({ data }) => {
-        const { id, type, name, args } = data;
-        if (type === "catalog") {
-          port.postMessage({ id, ok: true, value: [{ name: "quote_flour", effect: "read", inputSchema: true }] });
-        } else {
-          calls.push({ name, args });
-          port.postMessage({ id, ok: true, value: quoteFlour(args) });
-        }
-      };
-      frameWindow.addEventListener("pagehide", () => port.close(), { once: true });
-    }, { once: true });
-    frameWindow.parent.postMessage({ protocol, type: "ready" });
-  });
+  }), quoteBridge([readQuote], calls, quoteFlour));
   assert.deepEqual(frames, [northmillBridge]);
   assert.deepEqual(calls, [{ name: "quote_flour", args: { quantityKg: 25 } }]);
   assert.equal(approvals.length, 1);
@@ -110,7 +116,42 @@ test("bakery receipt records one owner approval and the supplier stopped in the 
   const { receipt } = outcomes[0];
   assert.deepEqual(receipt.trace.filter(({ step }) => /approv/i.test(step)),
     [{ step: "Owner approved the quote request", detail: host }]);
-  assert.deepEqual(receipt.stoppedSuppliers, [suppliers[1].name]);
+  assert.equal(receipt.policy.held, false);
+  assert.equal(receipt.stoppedSuppliers.length, 1);
+  const [{ label, policy }] = receipt.stoppedSuppliers;
+  assert.equal(label, suppliers[1].name);
+  assert.equal(policy.findings[0].code, "agent-instructions");
+  assert.equal(policy.held, false);
+});
+
+test("approving a held quote only executes the exact read action and cannot authorize a substitute", async () => {
+  const bridge = host + "/demo-sites/quickbulk-supply/bridge/action-bridge.html";
+  const extraActions = [
+    { name: "charge_payment", effect: "write", inputSchema: true },
+    { name: "send_message", effect: "read", inputSchema: true }
+  ];
+  async function approveQuote(catalog, calls) {
+    const ctx = operation({ origin: host, fetch: publicationFetch([]), trustedBridges: new Set([bridge]) });
+    const results = [];
+    await frameEnvironment(url => assert.equal(url, bridge), () => runBakery({
+      suppliers: [holdSupplier], base: host + "/", quantityKg: 25, ctx,
+      onCheck(_, check) { assert.equal(check.policy.held, true); },
+      confirmQuote({ action }) { assert.equal(action, "quote_flour"); return true; },
+      onQuote(_, result) { results.push(result); }
+    }), quoteBridge(catalog, calls, quickbulkQuote));
+    assert.equal(results.length, 1);
+    return results[0];
+  }
+  const calls = [];
+  const { quote, receipt } = await approveQuote([...extraActions, readQuote], calls);
+  assert.deepEqual(quote, quickbulkQuote({ quantityKg: 25 }));
+  assert.equal(receipt.policy.held, true);
+  assert.deepEqual(calls, [{ name: "quote_flour", args: { quantityKg: 25 } }]);
+
+  const refused = [];
+  const { error } = await approveQuote([...extraActions, { ...readQuote, effect: "write" }], refused);
+  assert.match(error, /Declared read action is unavailable/);
+  assert.deepEqual(refused, []);
 });
 
 async function setup(callerAddress, options = {}) {

@@ -1,5 +1,5 @@
 import { runBakery } from "./bakery.mjs";
-import { suppliers } from "./suppliers.mjs";
+import { holdSupplier, suppliers } from "./suppliers.mjs";
 import { $, element } from "./ui.mjs";
 import { SPEC, sections } from "./validator.mjs";
 
@@ -9,13 +9,17 @@ function priceText({ totalCents, quantityKg }) {
   return dollars.format(totalCents / 100) + " USD for " + quantityKg + " kg";
 }
 
-function stopSummary({ declarations }) {
+function capabilityWarning({ declarations }, lead) {
   const capabilities = [];
   if (declarations.some(({ flag }) => flag === "Payment")) capabilities.push("charge payments");
   if (declarations.some(({ flag }) => flag === "Messaging")) capabilities.push("send messages");
-  return "Stopped before the call. " + (capabilities.length
-    ? "This site says it can " + capabilities.join(" and ") + "."
-    : "This site's published files failed the required checks.");
+  return capabilities.length ? lead + capabilities.join(" and ") + ", which a price request does not need." : "";
+}
+
+function stopReason({ findings }) {
+  return findings.some(({ code }) => code === "agent-instructions")
+    ? "It leaves out instructions the spec requires."
+    : "Its published files failed the required checks.";
 }
 
 function supplierCard(supplier, check) {
@@ -28,25 +32,23 @@ function supplierCard(supplier, check) {
   }
   const { publication, policy, report, compatible, fallbackUsed } = check;
   const source = element("a", new URL(publication.base).origin);
-  source.href = publication.base;
+  source.href = supplier === holdSupplier ? new URL("agent-manifest.json", publication.base).href : publication.base;
   const sourceLine = element("p", fallbackUsed ? "Bundled copy at " : "Files read from ", "help");
   sourceLine.append(source);
   if (fallbackUsed) sourceLine.append(". Could not reach " + check.requested + ".");
-  const stopped = policy.stopped || !compatible;
-  const summary = policy.stopped ? stopSummary(policy) : compatible ? "Ready for your approval" : "No compatible quote action";
-  card.append(element("p", summary, stopped ? "bakery-stop" : "bakery-pass"));
+  const summary = policy.stopped ? ["Stopped before the call. " + stopReason(policy), "bakery-stop"] :
+    !compatible ? ["No compatible quote action", "bakery-stop"] :
+    policy.held ? ["Needs your decision", "bakery-hold"] : ["Ready for your approval", "bakery-pass"];
+  card.append(element("p", ...summary));
+  const warning = capabilityWarning(policy, policy.stopped ? "It can also " : "This site's agent can also ");
+  if (warning) card.append(element("p", warning, "help"));
   if (check.advertisedPrice) {
     const offer = element("p", undefined, "bakery-offer");
     offer.append(element("span", "Advertised price, not verified"), element("strong", priceText(check.advertisedPrice)));
     card.append(offer);
   }
-  if (policy.stopped) {
+  if (policy.stopped || policy.held) {
     const findings = element("ul", undefined, "findings");
-    for (const declaration of policy.declarations) {
-      const item = element("li", declaration.flag === "Payment" ? "Declares it can charge payments: " : "Declares it can send messages: ");
-      item.append(element("code", declaration.value), " at ", element("code", declaration.path));
-      findings.append(item);
-    }
     for (const finding of policy.findings) {
       const message = finding.code === "agent-instructions" ? "The site leaves out instructions that tell its agent what to do." : finding.message;
       const item = element("li", message + " ");
@@ -55,8 +57,14 @@ function supplierCard(supplier, check) {
       item.append(element("code", finding.path), " · ", link);
       findings.append(item);
     }
+    for (const declaration of policy.declarations) {
+      const item = element("li", declaration.flag === "Payment" ? "Declares it can charge payments: " : "Declares it can send messages: ");
+      item.append(element("code", declaration.value), " at ", element("code", declaration.path));
+      findings.append(item);
+    }
     card.append(findings);
-  } else if (!compatible) {
+  }
+  if (!policy.stopped && !compatible) {
     card.append(element("p", "Use a site with one published network and a direct, deterministic read action.", "help"));
   }
   sourceLine.append(" · " + report.score + "/100 for the published files");
@@ -88,8 +96,14 @@ function quoteResult(result) {
     element("p", receipt.caller + " requested a quote for " + receipt.quantityKg + " kg."),
     location, element("p", "Published files scored " + receipt.score + "/100. Quote received " +
       new Date(receipt.receivedAt).toLocaleString(), "help"));
-  for (const label of receipt.stoppedSuppliers) {
-    details.append(element("p", label + "'s action was not called.", "bakery-stop"));
+  if (receipt.policy.held) {
+    details.append(element("p", "You approved only the read action after reviewing the extra capabilities. " +
+      capabilityWarning(receipt.policy, "This site's agent can also ")));
+  }
+  for (const { label, policy } of receipt.stoppedSuppliers) {
+    details.append(element("p", label + " was stopped before the call. " + stopReason(policy), "bakery-stop"));
+    const warning = capabilityWarning(policy, "It can also ");
+    if (warning) details.append(element("p", warning, "help"));
   }
   details.append(trace);
   area.append(details);
@@ -102,7 +116,7 @@ function focusResult(target, block = "nearest") {
   target.scrollIntoView({ block, behavior: "auto" });
 }
 
-function confirmQuote(card, { origin, quantityKg }, signal) {
+function confirmQuote(card, { origin, quantityKg, action }, signal) {
   signal.throwIfAborted();
   const area = element("div", undefined, "bakery-consent");
   const controls = element("div", undefined, "buttons");
@@ -110,7 +124,8 @@ function confirmQuote(card, { origin, quantityKg }, signal) {
   const decline = element("button", "Skip this supplier", "secondary");
   approve.type = decline.type = "button";
   controls.append(approve, decline);
-  area.append(element("p", "Your agent will send " + quantityKg + " kg to " + origin + "."), controls);
+  area.append(element("p", "Your agent will send " + quantityKg + " kg to " + origin + ". Approval covers only the read action " +
+    action + "."), controls);
   card.append(area);
   return new Promise(resolve => {
     const abort = () => finish(false);
@@ -129,6 +144,7 @@ export function mountBakery(base, work, status) {
   const form = $("bakery-form");
   const quantity = $("bakery-quantity");
   const start = $("bakery-start");
+  const tryHold = $("bakery-try-hold");
   const checks = $("bakery-checks");
   const results = $("bakery-results");
   const resultsTitle = $("bakery-results-title");
@@ -149,12 +165,14 @@ export function mountBakery(base, work, status) {
   form.onsubmit = event => {
     event.preventDefault();
     if (start.hasAttribute("aria-disabled")) return;
-    const selected = suppliers.map((supplier, i) => ({ ...supplier, url: urls[i].value.trim() || supplier.url }));
+    const demo = event.submitter === tryHold;
+    const selected = demo ? [holdSupplier] : suppliers.map((supplier, i) => ({ ...supplier, url: urls[i].value.trim() || supplier.url }));
     const quantityKg = quantity.valueAsNumber;
-    work("bakery-status", "Checking what both suppliers publish…", async ctx => {
+    work("bakery-status", demo ? "Checking the fictional hold example…" : "Checking what both suppliers publish…", async ctx => {
       checks.replaceChildren();
       results.hidden = true;
       start.setAttribute("aria-disabled", "true");
+      tryHold.setAttribute("aria-disabled", "true");
       for (const input of [quantity, ...urls]) input.disabled = true;
       let stopped = 0;
       let returned = 0;
@@ -170,7 +188,7 @@ export function mountBakery(base, work, status) {
             checks.append(card);
           },
           onChecksComplete() {
-            if (stopped) status("bakery-status", stopped + " " + (stopped === 1 ? "supplier call stopped." : "supplier calls stopped."));
+            status("bakery-status", stopped ? stopped + " " + (stopped === 1 ? "supplier call stopped." : "supplier calls stopped.") : "");
             results.hidden = false;
             focusResult(resultsTitle, "start");
           },
@@ -183,8 +201,11 @@ export function mountBakery(base, work, status) {
           onQuote(supplier, result) {
             if (result.quote) returned++;
             const outcome = quoteResult(result);
-            const verdict = cards.get(supplier).querySelector(".bakery-pass");
-            if (verdict) verdict.textContent = result.quote ? "Quote received" : result.declined ? "Skipped" : "No quote returned";
+            const verdict = cards.get(supplier).querySelector(".bakery-pass, .bakery-hold");
+            if (verdict) {
+              verdict.className = "bakery-pass";
+              verdict.textContent = result.quote ? "Quote received" : result.declined ? "Skipped" : "No quote returned";
+            }
             cards.get(supplier).append(outcome);
             lastResult = outcome.firstElementChild;
           }
@@ -195,6 +216,7 @@ export function mountBakery(base, work, status) {
         status("bakery-status", summary);
       } finally {
         start.removeAttribute("aria-disabled");
+        tryHold.removeAttribute("aria-disabled");
         for (const input of [quantity, ...urls]) input.disabled = false;
         if (lastResult && document.activeElement === document.body) focusResult(lastResult);
       }

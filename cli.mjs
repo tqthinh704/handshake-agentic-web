@@ -58,7 +58,7 @@ export async function checkSite(input, { strict = false, fetcher = fetch, timeou
       path: "/manifest", message, section: networkFailure ? "3.4" : "3.3" });
     return { target: input, source: remote ? "live" : "folder", complete: false, score: null,
       errors: 1, warnings: 0, issues: [issue],
-      policy: strict ? { stopped: true, findings: [issue], declarations: [] } : null };
+      policy: strict ? strictPolicy({ issues: [issue] }, { declarations: [] }) : null };
   }
 }
 
@@ -94,12 +94,12 @@ export async function runCli(args, output = console) {
     for (const finding of result.issues) {
       output.log(finding.severity.toUpperCase(), finding.path, finding.message, "(MVP §" + finding.section + ")", finding.spec);
     }
-    if (result.policy?.stopped) {
-      output.log("STOP: strict call policy");
+    if (result.policy?.stopped || result.policy?.held) {
+      output.log(result.policy.stopped ? "STOP: conformance error" : "HOLD: needs your decision before a read call");
       for (const finding of result.policy.declarations) output.log(finding.flag, finding.path, JSON.stringify(finding.value));
     }
   }
-  return result.errors ? 1 : result.policy?.stopped ? 2 : 0;
+  return result.errors ? 1 : result.policy?.held ? 2 : 0;
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
