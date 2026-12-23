@@ -47,7 +47,7 @@ async function work(id, busyText, task, trace, failed) {
   try {
     await task(ctx);
   } catch (error) {
-    status(id, error.message || "The operation failed.", true);
+    status(id, error.name === "TimeoutError" ? "This took too long and stopped. Try again." : error.message || "The operation failed.", true);
     failed?.(error);
     if (id === "peer-status") $("peer-badge").textContent = "Call failed";
   } finally {
