@@ -13,6 +13,10 @@ export const own = (value, key) => object(value) && Object.hasOwn(value, key);
 const text = value => typeof value === "string" && Boolean(value.trim());
 const name = value => text(value) && value.isWellFormed() && !/[/?#%\s\\]/u.test(value) && ![".", ".."].includes(value);
 const strings = value => Array.isArray(value) && value.every(item => typeof item === "string");
+export const isCodedTool = entry => Boolean(entry?.class || entry?.coded_tool || entry?.tool_class);
+export const isToolboxTool = entry => Boolean(entry?.toolbox) && !isCodedTool(entry);
+export const isAgent = entry => object(entry) && !isCodedTool(entry) && !entry.toolbox;
+export const hasInstructions = entry => text(entry?.instructions) || (strings(entry?.instructions) && entry.instructions.some(text));
 export const pointerToken = value => value.replaceAll("~", "~0").replaceAll("/", "~1");
 
 export function publicUrl(input, base) {
@@ -62,7 +66,7 @@ const types = new Set(["object", "array", "number", "integer", "boolean", "strin
 
 function schema(value, path, issue, depth = 0) {
   const report = message => issue("error", "schema", path, message, "2.1");
-  if (depth > 32) return report("The schema exceeds the checker's nesting limit.");
+  if (depth > 32) return issue("warning", "schema", path, "The checker did not inspect the schema past this depth.", "2.1");
   if (typeof value === "boolean") return;
   if (!object(value)) return report("Expected a JSON Schema object or boolean.");
   if (own(value, "type")) {
@@ -70,13 +74,13 @@ function schema(value, path, issue, depth = 0) {
     if (!declared.length || !declared.every(type => types.has(type)) || new Set(declared).size !== declared.length) report("type must contain valid, distinct JSON Schema types.");
   }
   if (own(value, "required") && (!strings(value.required) || new Set(value.required).size !== value.required.length)) report("required must be an array of distinct strings.");
-  if (own(value, "enum") && !list(value.enum).length) report("enum must be a nonempty array.");
+  if (own(value, "enum") && !Array.isArray(value.enum)) report("enum must be an array.");
   if (own(value, "$ref") && !text(value.$ref)) report("$ref must be a nonempty string.");
   for (const key of ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"]) {
     if (own(value, key) && (!Number.isFinite(value[key]) || (key === "multipleOf" && value[key] <= 0))) report(key + " must be a valid numeric constraint.");
   }
   for (const key of ["minLength", "maxLength", "minItems", "maxItems", "minProperties", "maxProperties"]) {
-    if (own(value, key) && (!Number.isSafeInteger(value[key]) || value[key] < 0)) report(key + " must be a nonnegative integer.");
+    if (own(value, key) && (!Number.isInteger(value[key]) || value[key] < 0)) report(key + " must be a nonnegative integer.");
   }
   for (const key of ["properties", "patternProperties", "definitions", "$defs", "dependentSchemas"]) {
     if (!own(value, key)) continue;
@@ -102,24 +106,31 @@ function checkManifest(manifest, base, issue) {
   const seen = new Set();
   list(manifest.networks).forEach((entry, i) => {
     const path = "/manifest/networks/" + i;
-    if (!name(entry?.name)) issue("error", "network-name", path + "/name", "Declare a stable URL-path network name.", "3.3");
+    if (!text(entry?.name)) issue("error", "network-name", path + "/name", "Declare a stable network name.", "3.3");
     else if (seen.has(entry.name)) issue("error", "duplicate-network", path + "/name", "This network name is already declared.", "3.2");
-    else seen.add(entry.name);
-    if (!name(entry?.front_man)) issue("error", "front-man", path + "/front_man", "Declare the public front agent.", "3.3");
+    else {
+      seen.add(entry.name);
+      if (!name(entry.name)) issue("warning", "network-name", path + "/name", "Handshake may be unable to call this network by URL.", "3.2");
+    }
+    if (!text(entry?.front_man)) issue("error", "front-man", path + "/front_man", "Declare the public front agent.", "3.3");
     if (!artifact(entry?.hocon, base)) issue("error", "hocon-path", path + "/hocon", "Declare an HTTP(S) artifact URL or relative path.", "3.3");
   });
-  const policy = manifest.peer_policy;
-  if (!text(policy) && !(object(policy) && Object.keys(policy).length && (!own(policy, "mode") || text(policy.mode)))) {
-    issue("error", "peer-policy", "/manifest/peer_policy", "Declare how peer contacts are governed.", "3.3");
+  const policy = manifest.peer_policy ?? manifest.web_policy;
+  if ((!text(policy) && !object(policy) && !Array.isArray(manifest.allowed_peers)) ||
+      (own(policy, "mode") && !text(policy.mode))) {
+    issue("warning", "peer-policy", "/manifest/peer_policy", "Confirm how the site governs peer contacts.", "3.3");
   }
   for (const [path, origins] of [["allowed_peers", manifest.allowed_peers], ["peer_policy/deny_origins", manifest.peer_policy?.deny_origins]]) {
     if (origins === undefined) continue;
-    const isOrigin = value => { try { return publicUrl(value).origin === value; } catch { return false; } };
-    if (!Array.isArray(origins) || !origins.every(isOrigin)) issue("error", "peer-origins", "/manifest/" + path, "Use an array of exact HTTP(S) origins.", "3.4");
+    const isOrigin = value => {
+      if (typeof value !== "string") return false;
+      try { return /^https?:/i.test(value) && new URL(value).origin === value; } catch { return false; }
+    };
+    if (!Array.isArray(origins) || !origins.every(isOrigin)) issue("warning", "peer-origins", "/manifest/" + path, "Handshake matches peer lists against exact HTTP(S) origins.", "3.4");
   }
   if (manifest.llm_router === undefined) issue("warning", "router-metadata", "/manifest/llm_router", "Document the top-site inference path or keyless default.", "3.3");
-  else if (!object(manifest.llm_router)) issue("error", "router-object", "/manifest/llm_router", "Router metadata must be an object.", "4");
-  if (manifest.llm_router?.base_url !== undefined && !routerAddress(manifest.llm_router.base_url, base)) issue("error", "router-url", "/manifest/llm_router/base_url", "Declare a valid router URL.", "4");
+  else if (!object(manifest.llm_router)) issue("warning", "router-object", "/manifest/llm_router", "Handshake expects router metadata in an object.", "4");
+  if (manifest.llm_router?.base_url !== undefined && !routerAddress(manifest.llm_router.base_url, base)) issue("warning", "router-url", "/manifest/llm_router/base_url", "Confirm the router address used by the site.", "4");
   for (const key of ["api_key", "apiKey", "key", "token", "authorization"]) {
     if (own(manifest.llm_router, key)) issue("error", "router-credential", "/manifest/llm_router/" + key, "Remove credential fields from public metadata.", "4");
   }
@@ -127,64 +138,85 @@ function checkManifest(manifest, base, issue) {
 
 function checkNetwork(net, entry, bundle, root, issue) {
   if (!object(net)) return issue("error", "network-object", root, "Expected a resolved JSON object.", "2.2");
-  if (!text(net.metadata?.description) && !text(entry?.description)) issue("error", "network-description", root + "/metadata/description", "Describe what the network does.", "2.1");
+  if (!text(net.metadata?.description) && !text(entry?.description)) issue("warning", "network-description", root + "/metadata/description", "Describe what the network does.", "2.1");
   if (!list(net.tools).length) return issue("error", "agent-list", root + "/tools", "Publish at least one agent definition.", "2.1");
   for (const key of ["llm_info_file", "toolbox_info_file", "include"]) {
     if (own(net, key)) issue("error", "unresolved-file", root + "/" + key, "Resolve file dependencies before publishing.", "2.2");
   }
-  const agents = new Map();
+  const entries = new Map();
   net.tools.forEach((agent, i) => {
     const path = root + "/tools/" + i;
-    if (!name(agent?.name)) return issue("error", "agent-name", path + "/name", "Provide a valid agent name.", "2.1");
-    if (agents.has(agent.name)) issue("error", "duplicate-agent", path + "/name", "This agent name is already defined.", "3.1");
-    agents.set(agent.name, agent);
-    const coded = agent.coded_tool || agent.tool_class;
-    if (!text(agent.function?.description) && !text(agent.description)) issue("error", "agent-description", path + "/function/description", "Describe the agent's function.", "2.1");
+    if (!text(agent?.name)) return issue("error", "agent-name", path + "/name", "Provide a name for this agent or tool.", "2.1");
+    if (entries.has(agent.name)) issue("error", "duplicate-agent", path + "/name", "This name is already defined in the network.", "3.1");
+    entries.set(agent.name, agent);
+    if (own(agent, "tools") && !Array.isArray(agent.tools)) issue("error", "agent-tools", path + "/tools", "Use an array for the tool list.", "2.1");
+    if (isToolboxTool(agent)) {
+      if (list(agent.tools).length) issue("warning", "toolbox-tools", path + "/tools", "Toolbox tools run directly. List tool calls on an agent.", "2.1");
+      return;
+    }
+    if (!text(agent.function?.description) && !text(agent.description)) issue("warning", "agent-description", path + "/function/description", "Describe the function.", "2.1");
     if (own(agent.function, "parameters")) schema(agent.function.parameters, path + "/function/parameters", issue);
-    else if (!coded) issue("error", "input-schema", path + "/function/parameters", "Declare a JSON Schema for callable inputs.", "2.1");
     if (own(agent.function, "returns")) schema(agent.function.returns, path + "/function/returns", issue);
     if (own(agent, "output_schema")) schema(agent.output_schema, path + "/output_schema", issue);
-    if (!text(agent.instructions) && !(strings(agent.instructions) && agent.instructions.some(text)) && !coded) issue("error", "agent-instructions", path + "/instructions", "Provide instructions for the inference agent.", "2.1");
-    if (!Array.isArray(agent.tools) && !coded) issue("error", "agent-tools", path + "/tools", "Declare a tool list. Use [] for an agent with no tools.", "2.1");
+    if (isAgent(agent) && !hasInstructions(agent)) issue("error", "agent-instructions", path + "/instructions", "Provide instructions for the agent that uses a model.", "2.1");
     if (own(agent, "x-handshake-actions")) {
       const registered = list(bundle.manifest?.actions?.agentTools);
       if (!strings(agent["x-handshake-actions"]) || (bundle.manifest && agent["x-handshake-actions"].some(action => !action.startsWith("website_") || !registered.includes(action.slice(8))))) {
         issue("error", "undeclared-action", path + "/x-handshake-actions", "Declare these site actions in the manifest action catalog.", "2.1");
       }
     }
-    if (coded) issue("warning", "executable-extension", path, "Execution needs a compatible isolated coded-tool runtime.", "2.2");
+    if (isCodedTool(agent)) issue("warning", "executable-extension", path, "Execution needs a compatible isolated coded-tool runtime.", "2.2");
   });
-  if (entry?.front_man && !agents.has(entry.front_man)) issue("error", "unknown-front", root + "/tools", "front_man does not name a defined agent.", "3.1");
+  if (entry?.front_man && !isAgent(entries.get(entry.front_man))) issue("error", "unknown-front", root + "/tools", "front_man must name an agent in the network.", "3.1");
+  else if (entries.size && ![...entries.values()].some(isAgent)) issue("error", "agent-list", root + "/tools", "Publish at least one agent alongside the tools.", "2.1");
 
   const { manifest, links, base } = bundle;
   const bindings = own(links?.networks, entry?.name) ? links.networks[entry.name] : null;
   const invalidBindings = new Set();
-  net.tools.forEach((agent, i) => list(agent?.tools).forEach((tool, j) => {
+  net.tools.forEach((agent, i) => list(isToolboxTool(agent) ? undefined : agent?.tools).forEach((tool, j) => {
     const path = root + "/tools/" + i + "/tools/" + j;
-    if (agents.has(tool)) return;
+    if (entries.has(tool)) return;
     const descriptor = object(tool);
-    if (typeof tool === "string" && tool.startsWith("website_") && list(manifest?.actions?.agentTools).includes(tool.slice(8))) return;
-    const bound = typeof tool === "string" && own(bindings, tool);
-    const target = descriptor ? tool.url : (bound ? bindings[tool] : tool);
-    if (descriptor || bound || (typeof target === "string" && /^https?:\/\//iu.test(target))) {
+    const literal = typeof tool === "string" && (/^https?:\/\//iu.test(tool) || tool.startsWith("/"));
+    const symbolic = !literal && typeof tool === "string";
+    const inLinksFile = symbolic && own(bindings, tool) && typeof bindings[tool] === "string";
+    const bound = inLinksFile || (symbolic && own(net.links, tool) && typeof net.links[tool] === "string");
+    const target = descriptor ? tool.url : inLinksFile ? bindings[tool] : bound ? net.links[tool] : tool;
+    if (descriptor || bound || literal) {
       let url;
-      try { url = publicUrl(target, bound ? base : undefined); if (!descriptor) peerAddress(url.href); }
-      catch {
-        if (!bound) return issue("error", "tool-url", path, "Use a valid peer network URL or an MCP descriptor with an absolute url.", "3.2");
+      try {
+        if (descriptor) {
+          if (!text(target)) throw new Error();
+          url = new URL(target, /^(\/|\.\.?\/)/u.test(target.trim()) ? base : undefined);
+          if (!["http:", "https:"].includes(url.protocol)) throw new Error();
+        } else {
+          url = publicUrl(target, base);
+          peerAddress(url.href);
+        }
+      } catch {
+        if (!bound) return issue(descriptor ? "error" : "warning", "tool-url", path, descriptor
+          ? "Use an HTTP(S) URL or a site-relative path for the MCP server." : "Handshake needs an exact peer network URL to call this tool.", "3.2");
         if (!invalidBindings.has(tool)) {
-          issue("error", "link-url", "/links/networks/" + pointerToken(entry.name) + "/" + pointerToken(tool),
-            "Bind this reference to an exact peer network URL.", "3.2");
+          const linkPath = inLinksFile ? "/links/networks/" + pointerToken(entry.name) : root + "/links";
+          issue("warning", "link-url", linkPath + "/" + pointerToken(tool),
+            "Handshake needs an exact peer network URL for this binding.", "3.2");
           invalidBindings.add(tool);
         }
         return;
       }
-      if (descriptor && own(tool, "tools") && !strings(tool.tools)) issue("error", "mcp-tools", path + "/tools", "The MCP allowlist must be an array of names.", "2.1");
+      if (descriptor && own(tool, "tools") && !strings(tool.tools)) issue("warning", "mcp-tools", path + "/tools", "Handshake expects an array of names for the MCP allowlist.", "2.1");
       // Pasted files may not say where the site lives, so only an explicit denial is certain.
-      const blocked = manifest && (base === UNKNOWN_BASE ? list(manifest.peer_policy?.deny_origins).includes(url.origin) : !policyAllows(manifest, base, url.href));
+      let blocked;
+      try {
+        blocked = manifest && (base === UNKNOWN_BASE ? list(manifest.peer_policy?.deny_origins).includes(url.origin) : !policyAllows(manifest, base, url.href));
+      } catch {
+        issue("warning", "tool-url", path, "Handshake requires HTTPS or loopback HTTP without credentials for this tool.", "3.3");
+      }
       if (blocked) issue("warning", "policy-blocked", path, "The published peer policy blocks this destination.", "3.2");
     } else if (typeof tool === "string" && (own(net.link_slots, tool) || list(manifest?.linking?.imports).some(slot => slot?.name === tool || slot?.slot === tool))) {
       issue("warning", "unbound-link", path, "This peer slot needs a caller-owned binding.", "3.3");
-    } else {
+    } else if (!(text(tool) && (/^(website_|action:|site_action[:_])./u.test(tool) || list(manifest?.actions?.agentTools)
+      .some(action => tool === action || tool === action?.name)))) {
       issue(!manifest && text(tool) ? "warning" : "error", "missing-reference", path, "No local agent, action, or published binding declares this reference.", "3.1");
     }
   }));
@@ -199,18 +231,19 @@ export function validateBundle({ manifest, definitions, links, base = UNKNOWN_BA
     issue("warning", "manifest-unverified", "/manifest", "Include the manifest to check front_man, policy, and artifact mappings.", "3.3");
   } else {
     checkManifest(manifest, base, issue);
-    if (links !== undefined && (!object(links) || links.version !== 1 || !object(links.networks))) {
-      issue("error", "links-shape", "/links", "Use version 1 and a networks object.", "3.3");
-    } else if (object(links?.networks)) {
+    if (links !== undefined && (!object(links?.networks) || (own(links, "version") && links.version !== 1))) {
+      issue("warning", "links-shape", "/links", "Handshake expects peer bindings under a networks object. The spec example uses version 1.", "3.3");
+    }
+    if (object(links?.networks)) {
       for (const [network, bindings] of Object.entries(links.networks)) {
         const path = "/links/networks/" + pointerToken(network);
-        if (!object(bindings)) issue("error", "links-bindings", path, "Expected a map of references to peer URLs.", "3.3");
+        if (!object(bindings)) issue("warning", "links-bindings", path, "Expected a map of references to peer URLs.", "3.3");
       }
     }
     const entries = list(manifest?.networks);
     if (selected && !entries.some(entry => entry?.name === selected)) issue("error", "network-not-found", "/manifest/networks", "The exact requested network name is absent.", "3.2");
     for (const entry of entries) {
-      if (!name(entry?.name) || (selected && entry.name !== selected)) continue;
+      if (!text(entry?.name) || (selected && entry.name !== selected)) continue;
       const root = "/definitions/" + pointerToken(entry.name);
       if (!own(definitions, entry.name)) issue("error", "definition-missing", root, "Supply the resolved network definition declared by hocon.", "3.3");
       else checkNetwork(definitions[entry.name], entry, { manifest, links, base }, root, issue);

@@ -2,7 +2,7 @@
 import { assertInput } from "./actions.mjs";
 import { loadPeer } from "./publication.mjs";
 import { bridgeTools, complete, mcpTools } from "./transport.mjs";
-import { list, object, own, peerAddress, policyAllows, publicUrl, validateBundle } from "./validator.mjs";
+import { hasInstructions, isAgent, isCodedTool, isToolboxTool, list, object, own, peerAddress, policyAllows, publicUrl, validateBundle } from "./validator.mjs";
 
 export function operation(options = {}) {
   const signal = AbortSignal.timeout(options.timeout ?? 90000);
@@ -55,13 +55,13 @@ export async function runNetwork(bundle, entryName, args, ctx, { local = null, r
   const net = bundle.definitions[entryName];
   const identity = bundle.base + "::" + entryName;
   // A route selected by the site's UI must be reachable from the public front agent.
-  const agents = new Map(net.tools.map(agent => [agent.name, agent]));
+  const entries = new Map(list(net?.tools).filter(object).map(entry => [entry.name, entry]));
   if (path.includes(identity)) throw new Error("Peer composition cycle refused.");
   if (path.length >= 4) throw new Error("Peer composition depth exceeded.");
   const nextPath = [...path, identity];
-  const front = agents.get(entry.front_man);
-  if (!front || (route && !list(front.tools).includes(route))) throw new Error("Agent route is not published.");
-  if (net.tools.some(agent => agent.coded_tool || agent.tool_class)) throw new Error("Executable tool definitions are unavailable in this runtime.");
+  const front = entries.get(entry.front_man);
+  if ([...entries.values()].some(isCodedTool)) throw new Error("Executable tool definitions are unavailable in this runtime.");
+  if (!isAgent(front) || (route && (!isAgent(entries.get(route)) || !list(front.tools).includes(route)))) throw new Error("Agent route is not published.");
   const start = ctx.cleanup.length;
   let remoteActions;
   function boundPeer(reference) {
@@ -73,23 +73,37 @@ export async function runNetwork(bundle, entryName, args, ctx, { local = null, r
     const result = [];
     const references = [...new Set([...list(agent.tools), ...list(agent["x-handshake-actions"])])].slice(0, 24);
     for (const reference of references) {
-      if (agents.has(reference)) {
-        const child = agents.get(reference);
-        result.push({ name: reference, description: child.function?.description ?? child.description, schema: child.function.parameters, invoke: (input, trail) => run(child, input, trail) });
+      const child = entries.get(reference);
+      if (isAgent(child)) {
+        result.push({ name: reference, description: child.function?.description ?? child.description, schema: child.function?.parameters, invoke: (input, trail) => run(child, input, trail) });
         continue;
       }
-      if (typeof reference === "string" && reference.startsWith("website_")) {
-        const registered = local && own(local, reference.slice(8)) ? local[reference.slice(8)] : null;
-        if (registered) {
-          result.push({ name: reference, description: registered.description ?? reference, schema: registered.inputSchema, invoke: input => registered.execute(input, ctx) });
-        } else if (!local) {
-          remoteActions ??= await bridgeTools(bundle, ctx);
-          if (remoteActions.has(reference)) result.push({ name: reference, ...remoteActions.get(reference) });
+      const siteAction = typeof reference === "string" && reference.startsWith("website_") && reference.length > 8;
+      const toolbox = isToolboxTool(child);
+      if (toolbox && !siteAction) throw new Error("Unsupported toolbox tool: " + reference + ". Handshake can only call registered website_<action> tools.");
+      if (siteAction) {
+        const actionName = reference.slice(8);
+        const declared = list(bundle.manifest.actions?.agentTools).includes(actionName);
+        if (toolbox && !declared) {
+          throw new Error("Toolbox site action is absent from the manifest catalog: " + reference + ".");
         }
+        const registered = local && own(local, actionName) ? local[actionName] : null;
+        let tool;
+        if (registered) {
+          tool = { description: registered.description ?? reference, schema: registered.inputSchema, invoke: input => registered.execute(input, ctx) };
+        } else if (!local && declared) {
+          remoteActions ??= await bridgeTools(bundle, ctx);
+          tool = remoteActions.get(reference);
+        }
+        if (tool) result.push({ name: reference, ...tool });
         continue;
       }
       if (object(reference)) {
-        if (!policyAllows(bundle.manifest, bundle.base, reference.url)) throw new Error("Peer policy denies MCP origin " + publicUrl(reference.url).origin + ".");
+        const url = publicUrl(reference.url);
+        if (own(reference, "tools") && (!Array.isArray(reference.tools) || reference.tools.some(name => typeof name !== "string"))) {
+          throw new Error("The MCP allowlist must be an array of names.");
+        }
+        if (!policyAllows(bundle.manifest, bundle.base, url.href)) throw new Error("Peer policy denies MCP origin " + url.origin + ".");
         if (!ctx.settings?.model) continue;
         const discovered = await mcpTools(reference, ctx);
         result.push(...discovered);
@@ -109,7 +123,7 @@ export async function runNetwork(bundle, entryName, args, ctx, { local = null, r
   async function run(agent, input, trail = [], reviewedAction) {
     ctx.consume("agent");
     if (trail.includes(agent.name) || trail.length >= 5) throw new Error("Agent cycle or depth limit reached.");
-    assertInput(agent.function.parameters, input, agent.name + " input");
+    assertInput(agent.function?.parameters, input, agent.name + " input");
     ctx.trace("Agent", agent.name);
     const deterministic = reviewedAction ?? agent["x-handshake-action"];
     let tools;
@@ -118,7 +132,7 @@ export async function runNetwork(bundle, entryName, args, ctx, { local = null, r
       const forward = reviewedAction ? undefined : agent["x-handshake-forward-to"];
       let target;
       if (forward !== undefined) {
-        if (typeof forward !== "string" || forward.startsWith("website_") || agents.has(forward) ||
+        if (typeof forward !== "string" || forward.startsWith("website_") || entries.has(forward) ||
           !list(agent.tools).includes(forward)) throw new Error("The forwarding peer must be a declared tool.");
         target = boundPeer(forward);
         if (!target) throw new Error("The forwarding peer must have a published binding.");
@@ -134,10 +148,11 @@ export async function runNetwork(bundle, entryName, args, ctx, { local = null, r
         ctx.trace("Forward to peer", target);
         result = await callNetworkPeer(bundle, target, result, ctx, nextPath);
       }
-      const output = agent.output_schema ?? agent.function.returns;
+      const output = agent.output_schema ?? agent.function?.returns;
       if (output !== undefined) assertInput(output, result, "agent output");
       return result;
     }
+    if (!hasInstructions(agent)) throw new Error("The agent has no model instructions.");
     if (!ctx.settings?.model) throw new Error("This peer requires a caller-selected model. Use Model settings or try a keyless demo.");
     tools = await resolveTools(agent);
     // The site's own chat keeps published tool names. Peer tools keep neutral names.
@@ -159,7 +174,7 @@ export async function runNetwork(bundle, entryName, args, ctx, { local = null, r
       const response = await complete(ctx.settings, messages, schemas, ctx, true);
       const calls = list(response.tool_calls);
       if (!calls.length) {
-        const output = model ? undefined : agent.output_schema ?? agent.function.returns;
+        const output = model ? undefined : agent.output_schema ?? agent.function?.returns;
         let result = response.content ?? "";
         if (output !== undefined) {
           try { result = JSON.parse(result); } catch { /* A string output may be valid. */ }
@@ -188,7 +203,7 @@ export async function runNetwork(bundle, entryName, args, ctx, { local = null, r
     }
     throw new Error("The agent exceeded its model step limit.");
   }
-  try { return await run(route ? agents.get(route) : front, args, [], action); }
+  try { return await run(route ? entries.get(route) : front, args, [], action); }
   finally {
     for (const release of ctx.cleanup.splice(start).reverse()) release();
   }

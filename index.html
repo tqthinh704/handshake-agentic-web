@@ -79,7 +79,7 @@
           <form id="url-form">
             <label for="site-url">Website or agent artifact URL</label>
             <input id="site-url" type="url" required maxlength="2048" placeholder="https://example.org/agents/" aria-describedby="url-help">
-            <p id="url-help" class="help">Use a site base, exact peer URL, or JSON file. If CORS blocks access, switch to Paste JSON.</p>
+            <p id="url-help" class="help">Use a site base, page URL, exact peer URL, or JSON file. If CORS blocks access, switch to Paste JSON.</p>
             <button>Verify site</button>
           </form>
           <form id="paste-form" hidden>
@@ -96,7 +96,7 @@
         </article>
         <article class="panel report-panel" aria-labelledby="report-title">
           <header class="report-header"><h3 id="report-title">Conformance report</h3><span class="badge" id="report-badge">Awaiting input</span></header>
-          <div id="report-empty" class="empty-report"><div aria-hidden="true" class="report-icon"><i></i><i></i><i></i></div><p>Verify a site to see its score, findings and published capabilities.</p></div>
+          <div id="report-empty" class="empty-report"><div aria-hidden="true" class="report-icon"><i></i><i></i><i></i></div><p>Verify a site to see its score, findings, published agents and the tools they list.</p></div>
           <div id="report-content" hidden></div>
         </article>
       </div>

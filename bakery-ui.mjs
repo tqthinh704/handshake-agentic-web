@@ -18,7 +18,7 @@ function capabilityWarning({ declarations }, lead) {
 
 function stopReason({ findings }) {
   return findings.some(({ code }) => code === "agent-instructions")
-    ? "It leaves out instructions the spec requires."
+    ? "Its model agent is missing instructions."
     : "Its published files failed the required checks.";
 }
 
@@ -50,7 +50,7 @@ function supplierCard(supplier, check) {
   if (policy.stopped || policy.held) {
     const findings = element("ul", undefined, "findings");
     for (const finding of policy.findings) {
-      const message = finding.code === "agent-instructions" ? "The site leaves out instructions that tell its agent what to do." : finding.message;
+      const message = finding.code === "agent-instructions" ? "The spec requires instructions for agents that use a model." : finding.message;
       const item = element("li", message + " ");
       const link = element("a", "Spec §" + finding.section);
       link.href = SPEC + "#" + sections[finding.section];

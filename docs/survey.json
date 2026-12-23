@@ -1,15 +1,13 @@
 {
   "date": "2026-12-23",
   "source": "https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/agentic_websites.md",
-  "sampleNote": "This small sample does not represent the wider directory.",
   "totals": {
-    "sites": 5,
-    "scored": 5,
-    "unscored": 0,
-    "withFindings": 0,
-    "withoutFindings": 5,
-    "errors": 0,
-    "warnings": 0
-  },
-  "commonFindings": []
+    "sites": 290,
+    "scored": 287,
+    "unscored": 3,
+    "withFindings": 16,
+    "withoutFindings": 271,
+    "errors": 8,
+    "warnings": 28
+  }
 }

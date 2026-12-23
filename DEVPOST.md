@@ -1,37 +1,35 @@
-
 # Handshake
 
-**Tagline** · Inspect an agentic website before your agent relies on it.
+**Tagline** Handshake checks what an agent site publishes before your agent calls it.
 
 ## Inspiration
 
-A human can browse a site before deciding whether to use it. An agent needs an equivalent way to inspect what another website declares and how to call it. We wanted that first check to be fast, inspectable and available without a model key.
+Agents will soon contact sites they have never seen, and a small shop has no time to read those sites' published files first. We built Handshake to make that first check quick enough to use before an agent asks another site to do something.
+
+A bakery's agent needs 25 kg of flour by Friday. QuickBulk Supply advertises 30.00 USD, but its published files omit required agent instructions, so Handshake stops the call. The files also declare payment and messaging capabilities beyond what the price request needs. After the bakery owner approves a request, NorthMill Flour quotes 45.00 USD. The suppliers and prices are fictional, and the bundled suppliers share Handshake's origin.
 
 ## What it does
 
-Paste a site URL and Handshake checks its Open Agentic Web publication against the MVP profile. Findings show the affected JSON path and the spec section behind it. The Inspector explains the available agents and surfaces declarations worth reviewing, such as payment and messaging capabilities. Save validated sites to a local, searchable directory and export it as JSON.
+The call receipt shows where the approved request went, the quantity sent, which action ran, and that QuickBulk's action was never called. The supplier cards show the verdict, distinguish the advertised price from the returned quote, and point to the fields and spec section behind the stop. The owner sees the destination and amount of flour before approving the NorthMill request.
 
-The peer lab loads and runs three published networks, Field Units, Batch Kitchen and Trail Planner. Trail Planner totals two trail legs and delegates the unit conversion to Field Units. The call receipt shows each resolved network, agent and reviewed action. The demo pages can call Handshake’s published Validator. The verifier and demo calls are deterministic. An optional user-selected model adds semantic directory search and can drive compatible peer agents.
+Ask runs Handshake's published agent network in scripted mode without a model key, with an option to use your own provider key. Verify checks another site's published files and explains its findings. Directory saves reports in a searchable, exportable list in the browser. Peer calls shows one agent handing a task to another and records the steps in a receipt.
 
 ## How we built it
 
-Handshake is a buildless static website written in HTML, CSS and JavaScript. Each site publishes a manifest, resolved Neuro SAN-shaped JSON, and peer bindings. The runtime resolves an exact peer network and executes it in the caller’s tab. The demo arithmetic and pasted-data Validator use a read-action bridge. The directory uses browser local storage, and provider credentials use tab-scoped session storage.
+Handshake is a static HTML, CSS, and JavaScript app. A conformance error stops the call before approval. If the files conform but declare payment or messaging beyond the price request, the call goes on hold. The owner sees those capabilities and can approve the quote read or skip the supplier. The fictional QuickBulk variant shows that decision with its required instructions restored. The iframe bridge runs only the reviewed read action with the approved arguments.
+
+Other publishers can run the CLI on a local folder or a live URL and use the composite GitHub Action to put the same checks in CI. This gives a team a way to catch a missing instruction or a newly declared payment tool before publishing. Our own repository runs the tests and the action on every push. NorthMill passes, and the run confirms that QuickBulk is stopped.
 
 ## Challenges
 
-Browsers control which sites can read cross-origin files. We added a paste path that still provides useful findings when hosting prevents live validation. We also had to show what a report establishes. A clean score describes the artifacts that were checked. Capability flags are based on publisher declarations, and identity and behavior remain unverified.
+Some hosts block browsers from reading their files across origins, so Verify also accepts pasted JSON. The policy checks declarations and file structure. It leaves publisher identity and site safety unverified.
 
 ## Accomplishments
 
-The same runtime runs the Handshake graph and all three demo graphs. The Node test suite covers malformed publications, exact peer selection, denied contacts, multi-hop approvals and provider credential scoping. The MIT-licensed checker, fixtures and demo networks are available for other publishers to reuse.
+All 107 Node tests pass. We ran Handshake on all 290 sites in the challenge directory and found a serious mistake of our own. It reported errors on 174 sites that pass the organizers' files-only check, mostly because it treated toolbox tools as agents. We corrected the rules against that list. On the same saved files, the two checkers now agree on every pass or fail verdict. [Survey report](https://github.com/tqthinh704/handshake-agentic-web/blob/main/docs/survey.md)
 
 ## What's next
 
-Exercise more independent runtimes, including callers that use a model to perform the same delegation shown by Trail Planner’s keyless route. Track changes to a site’s capabilities over time and explore publisher identity and evidence of capability provenance with community registries.
+Host the supplier sites on separate origins and test calls from independent runtimes. Track changes in what a site declares between checks.
 
-## Submission assets
-
-- Public site URL [add after deployment]
-- Public YouTube walkthrough [add after recording]
-- Screenshots [add the verification report and a completed peer receipt]
-- Open-source project [add repository URL]
+[Live demo](https://tqthinh704.github.io/handshake-agentic-web/) · [Source code](https://github.com/tqthinh704/handshake-agentic-web)

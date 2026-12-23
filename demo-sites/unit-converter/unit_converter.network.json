@@ -58,7 +58,8 @@
       },
       "instructions": "Call website_convert_units with the typed input and return the actual result.",
       "tools": [
-        "handshake_validator"
+        "handshake_validator",
+        "website_convert_units"
       ],
       "x-handshake-action": "website_convert_units",
       "output_schema": {
@@ -67,7 +68,8 @@
       "x-handshake-actions": [
         "website_convert_units"
       ]
-    }
+    },
+    { "name": "website_convert_units", "toolbox": "website_convert_units" }
   ],
   "link_slots": {
     "handshake_validator": {

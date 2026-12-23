@@ -65,7 +65,9 @@ After checking out your repository in a workflow, call the composite action at y
 
 ## Public survey
 
-Run `node tools/survey.mjs` to check a small sample from the official agentic website directory and refresh the aggregate Markdown and JSON reports. The script spaces GET requests by one second. Run `node tools/survey.mjs --raw` to also save per-site results locally in the ignored `tools/survey.raw.json` file. [Markdown report](docs/survey.md) · [JSON report](docs/survey.json) · [Official directory](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/agentic_websites.md)
+Run `node tools/survey.mjs <sites.json>` with a JSON array of HTTPS site URLs to refresh the Markdown and JSON totals. The survey checks up to eight hosts concurrently and spaces requests to each host by at least one second. Add `--raw` to save per-site results locally in the ignored `tools/survey.raw.json` file. [Markdown report](docs/survey.md) · [JSON report](docs/survey.json) · [Official directory](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/agentic_websites.md)
+
+Run `node tools/compare.mjs <results.csv> <sites-folder>` to compare Handshake with the official files-only results offline. The folder must contain the saved `row-NNNN.files.json` responses.
 
 ## Validate a publication
 

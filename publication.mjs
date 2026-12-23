@@ -1,5 +1,5 @@
 
-import { MAX_JSON, entryUrl, list, object, peerAddress, pointerToken, publicUrl, validateBundle } from "./validator.mjs";
+import { MAX_JSON, entryUrl, isAgent, isToolboxTool, list, object, peerAddress, pointerToken, publicUrl, validateBundle } from "./validator.mjs";
 
 export async function readBody(response, limit = MAX_JSON) {
   const reader = response.body?.getReader();
@@ -21,15 +21,19 @@ export async function readBody(response, limit = MAX_JSON) {
   }
 }
 
+function getArtifact(url, env, accept) {
+  return (env.fetch ?? fetch)(url, {
+    method: "GET", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+    signal: AbortSignal.any([env.signal, AbortSignal.timeout(9000)]),
+    headers: { Accept: accept }
+  });
+}
+
 export async function jsonArtifact(url, env) {
   await env.contact(url, "Read public agent artifact");
   let response;
   try {
-    response = await (env.fetch ?? fetch)(url, {
-      method: "GET", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
-      signal: AbortSignal.any([env.signal, AbortSignal.timeout(9000)]),
-      headers: { Accept: "application/json" }
-    });
+    response = await getArtifact(url, env, "application/json");
   } catch (cause) {
     const error = new Error("The browser could not fetch this file. Check CORS, redirects, and reachability, or paste JSON.", { cause });
     error.code = "artifact-unreachable";
@@ -56,10 +60,9 @@ async function siteBundle(base, manifest, selected, env) {
   if (object(manifest)) {
     try { links = await jsonArtifact(new URL("links.json", base).href, env); }
     catch (error) {
-      if (error.status !== 404) fetchIssues.push(issue("links-fetch", "/links", error.message, "3.4"));
+      if (error.status !== 404) fetchIssues.push({ ...issue("links-fetch", "/links", error.message, "3.4"), severity: "warning" });
     }
     const entries = list(manifest.networks).filter(entry => !selected || entry?.name === selected);
-    if (entries.length > 12) throw new Error("More than 12 networks. Inspect an exact peer network URL.");
     for (const entry of entries) {
       if (typeof entry?.name !== "string" || typeof entry.hocon !== "string") continue;
       try { definitions[entry.name] = await jsonArtifact(publicUrl(entry.hocon, base).href, env); }
@@ -87,7 +90,7 @@ export async function loadPublication(input, env) {
     if (url.pathname.endsWith("/agent-manifest.json") || object(data) && Object.hasOwn(data, "networks")) return siteBundle(base, data, null, env);
     return { standalone: data, artifactUrl: url.href, base, source: "live" };
   }
-  const page = /\/index\.html?$/i.test(url.pathname);
+  const page = /\.html?$/i.test(url.pathname);
   url.search = "";
   const base = page ? new URL("./", url).href : url.href.replace(/\/?$/, "/");
   try {
@@ -99,6 +102,17 @@ export async function loadPublication(input, env) {
     let manifest;
     try { manifest = await jsonArtifact(new URL("agent-manifest.json", peer.base).href, env); }
     catch { throw error; }
+    if (!list(manifest?.networks).some(entry => entry?.name === peer.network)) {
+      // Verify can inspect an HTML page's publication. Exact peer calls use loadPeer.
+      try {
+        await env.contact(url.href, "Identify the public site page");
+        const response = await getArtifact(url.href, env, "text/html");
+        await response.body?.cancel();
+        if (response.ok && /^text\/html\b/i.test(response.headers.get("content-type") ?? "")) {
+          return siteBundle(peer.base, manifest, null, env);
+        }
+      } catch { /* Keep the exact network finding when page evidence is unavailable. */ }
+    }
     return siteBundle(peer.base, manifest, peer.network, env);
   }
 }
@@ -117,7 +131,7 @@ export function inspect(bundle) {
     address: address(entry),
     description: wording(net?.metadata?.description) || wording(entry.description),
     tags: [...list(entry.tags), ...list(net?.metadata?.tags)].filter(tag => typeof tag === "string"),
-    agents: list(net?.tools).filter(agent => wording(agent?.name)).map(agent => ({
+    agents: list(net?.tools).filter(agent => isAgent(agent) && wording(agent.name)).map(agent => ({
       name: agent.name, front: agent.name === entry.front_man,
       description: wording(agent.function?.description) || wording(agent.description),
       tools: [...new Set([...list(agent.tools), ...list(agent["x-handshake-actions"])])]
@@ -141,6 +155,7 @@ export function inspect(bundle) {
       if (!wording(agent?.name)) return;
       const path = root + "/tools/" + i;
       capture(agent.name, path + "/name", agent.name);
+      if (isToolboxTool(agent) && agent.toolbox !== agent.name) capture(agent.name, path + "/toolbox", agent.toolbox);
       capture(agent.name, path + "/function/description", agent.function?.description);
       capture(agent.name, path + "/description", agent.description);
       for (const key of ["tools", "x-handshake-actions"]) {

@@ -79,6 +79,7 @@
         ],
         "additionalProperties": false
       }
-    }
+    },
+    { "name": "website_quote_flour", "toolbox": "website_quote_flour" }
   ]
 }

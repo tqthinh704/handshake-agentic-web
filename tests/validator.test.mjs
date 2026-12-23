@@ -7,6 +7,7 @@ import { inspect, loadPeer, loadPublication, searchDirectory } from "../publicat
 import { assertInput, sharedActions } from "../actions.mjs";
 import { callNetworkPeer, modelDirectory, operation, runNetwork } from "../runtime.mjs";
 import { complete, providerUrl } from "../transport.mjs";
+import { strictPolicy } from "../policy.mjs";
 
 const read = async path => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
 const valid = await read("fixtures/valid.json");
@@ -42,17 +43,16 @@ const cases = [
   ["agent-name", (_, m, n, a) => a.name = ""],
   ["duplicate-agent", (_, m, n, a) => n.tools.push(a)],
   ["agent-description", (_, m, n, a) => delete a.function.description],
-  ["input-schema", (_, m, n, a) => delete a.function.parameters],
   ["schema", (_, m, n, a) => a.function.parameters.type = "unknown", "unknown type"],
   ["schema", (_, m, n, a) => a.function.parameters.required = [5], "invalid required list"],
   ["schema", (_, m, n, a) => a.function.parameters.properties.request = 10, "invalid nested property"],
   ["schema", (_, m, n, a) => a.output_schema = { type: "bad" }, "invalid output schema"],
   ["agent-instructions", (_, m, n, a) => delete a.instructions, "absent instructions"],
   ["agent-instructions", (_, m, n, a) => a.instructions = [], "empty instructions"],
-  ["agent-tools", (_, m, n, a) => delete a.tools],
+  ["agent-tools", (_, m, n, a) => a.tools = "local"],
   ["undeclared-action", (_, m, n, a) => a["x-handshake-actions"] = ["website_invented"]],
   ["missing-reference", (_, m, n, a) => a.tools.push("absent")],
-  ["tool-url", (_, m, n, a) => a.tools.push({ url: "/mcp" })],
+  ["tool-url", (_, m, n, a) => a.tools.push({ action: "look_up" })],
   ["mcp-tools", (_, m, n, a) => a.tools.push({ url: "https://peer.example/mcp", tools: "read" })],
   ["policy-blocked", (_, m, n, a) => { m.peer_policy = { deny_origins: ["https://blocked.example"] }; a.tools.push("https://blocked.example/thing"); }],
   ["unbound-link", (_, m, n, a) => { n.link_slots = { transit: {} }; a.tools.push("transit"); }],
@@ -63,11 +63,18 @@ const cases = [
   ["network-not-found", x => x.selected = "unknown"]
 ];
 
+const warningCodes = new Set([
+  "agent-description", "executable-extension", "link-url", "links-bindings", "links-shape", "mcp-tools",
+  "network-description", "network-name", "peer-origins", "peer-policy", "policy-blocked",
+  "router-metadata", "router-object", "router-url", "unbound-link"
+]);
+
 for (const [code, edit, caseName = code] of cases) {
   test(caseName + " produces a cited finding", () => {
     const result = validateBundle(edited(edit));
     const finding = result.issues.find(issue => issue.code === code);
     assert.ok(finding, JSON.stringify(result));
+    assert.equal(finding.severity, warningCodes.has(code) ? "warning" : "error");
     assert.ok(finding.path.startsWith("/") && sections[finding.section]);
     assert.ok(result.score < 100 && result.score >= 0);
   });
@@ -75,6 +82,103 @@ for (const [code, edit, caseName = code] of cases) {
 
 test("well-formed fixture has a clean score", () => assert.deepEqual(validateBundle(valid),
   { issues: [], errors: 0, warnings: 0, score: 100, complete: true, source: "pasted" }));
+
+test("an inference agent can omit its tool list and input schema", () => {
+  const bundle = edited((_, m, n, a) => {
+    delete a.tools;
+    delete a.function.parameters;
+  });
+  assert.deepEqual(validateBundle(bundle).issues, []);
+  assert.deepEqual(inspect(bundle).networks[0].agents[0].tools, []);
+});
+
+test("missing network and agent descriptions are warnings", () => {
+  const bundle = edited((_, m, n, a) => {
+    delete n.metadata;
+    delete a.function;
+  });
+  assert.deepEqual(validateBundle(bundle).issues.map(({ code, severity }) => [code, severity]),
+    [["network-description", "warning"], ["agent-description", "warning"]]);
+});
+
+test("toolbox tools are valid references, and their capabilities remain visible to strict policy", () => {
+  const bundle = edited((_, m, n, a) => {
+    a.tools.push("search", "checkout");
+    n.tools.push(
+      { name: "search", toolbox: "website_search" },
+      { name: "checkout", toolbox: "charge_payment", function: { description: "Payment" }, args: { currency: "USD" }, tools: ["unused"] },
+      { name: "notify", toolbox: "send_message" }
+    );
+  });
+  const report = validateBundle(bundle);
+  assert.deepEqual(report.issues.map(({ severity, code }) => [severity, code]), [["warning", "toolbox-tools"]]);
+  const inspection = inspect(bundle);
+  assert.deepEqual(inspection.networks[0].agents.map(agent => agent.name), ["front", "local"]);
+  assert.ok(inspection.networks[0].agents[0].tools.includes("search"));
+  const policy = strictPolicy(report, inspection);
+  assert.equal(policy.held, true);
+  assert.deepEqual(new Set(policy.declarations.map(({ flag }) => flag)), new Set(["Payment", "Messaging"]));
+});
+
+test("toolbox and coded definitions cannot be front agents or supply model instructions", () => {
+  for (const definition of [{ toolbox: "look_up" }, { class: "LocalTool" }]) {
+    const bundle = edited((_, m, n, a) => {
+      delete a.instructions;
+      n.tools.pop();
+      n.tools.push({ name: "local", instructions: "Unused", ...definition });
+    });
+    const report = validateBundle(bundle);
+    assert.deepEqual(report.issues.filter(({ severity }) => severity === "error").map(({ code, path }) => [code, path]),
+      [["agent-instructions", "/definitions/test/tools/0/instructions"]]);
+    bundle.manifest.networks[0].front_man = "local";
+    assert.ok(validateBundle(bundle).issues.some(({ severity, code }) => severity === "error" && code === "unknown-front"));
+  }
+});
+
+test("a declared toolbox site action uses the existing catalog, and other toolbox tools are refused", async () => {
+  const bundle = edited((fixture, m, n, a) => {
+    fixture.base = "https://caller.example/";
+    m.actions = { agentTools: ["look_up"] };
+    a.tools = ["website_look_up", "outside_toolbox"];
+    a["x-handshake-action"] = "website_look_up";
+    n.tools.push({ name: "website_look_up", toolbox: "website_look_up", args: { request: "ignored" } },
+      { name: "outside_toolbox", toolbox: "website_look_up" });
+  });
+  const input = { request: "original" };
+  const ctx = operation({ settings: { model: "fixture" }, fetch: () => assert.fail("Unexpected I/O") });
+  const local = { look_up: { inputSchema: true, execute: args => args } };
+  assert.deepEqual(await runNetwork(bundle, "test", input, ctx, { local }), input);
+  await assert.rejects(runNetwork(bundle, "test", input, ctx, { local, model: true }), /Unsupported toolbox tool: outside_toolbox/);
+  bundle.manifest.actions.agentTools = [];
+  await assert.rejects(runNetwork(bundle, "test", input, ctx, { local }), /absent from the manifest catalog/);
+});
+
+test("reference policy fields and optional links formats do not cause errors or open runtime access", () => {
+  const bundle = edited((fixture, m, n, a) => {
+    delete m.peer_policy;
+    delete fixture.links.version;
+    a.tools.push("later", "/local_peer", { url: "./mcp" }, "website_page_only");
+    n.link_slots = { later: {} };
+  });
+  assert.deepEqual(validateBundle(bundle).issues.map(({ severity, code }) => [severity, code]), [["warning", "unbound-link"]]);
+  bundle.manifest.web_policy = { mode: "open" };
+  delete bundle.manifest.allowed_peers;
+  bundle.definitions.test.link_slots.peer = {};
+  bundle.links = { links: [] };
+  assert.equal(validateBundle(bundle).errors, 0);
+  assert.equal(policyAllows(bundle.manifest, "https://caller.example/", "https://peer.example/net"), false);
+});
+
+test("inline bindings, direct peer URLs and action names are accepted reference forms", () => {
+  const bundle = edited((fixture, m, n, a) => {
+    delete fixture.links;
+    m.actions = { agentTools: ["read_status"] };
+    n.links = { peer: "https://peer.example/tools/thing" };
+    a.tools.push("read_status", "action:read_status", "https://peer.example/?view=tool");
+  });
+  assert.equal(validateBundle(bundle).errors, 0);
+  assert.equal(validateBundle(bundle).issues.find(issue => issue.code === "tool-url")?.severity, "warning");
+});
 test("publisher-defined peer consent and local inference metadata are accepted without opening peer access", () => {
   const fixture = edited((_, m) => {
     m.peer_policy = { mode: "ask", deny_origins: [], note: "Ask before contacting other origins." };

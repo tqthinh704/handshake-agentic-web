@@ -52,7 +52,8 @@
       },
       "instructions": "Call website_scale_recipe with the typed input and return the actual result.",
       "tools": [
-        "handshake_validator"
+        "handshake_validator",
+        "website_scale_recipe"
       ],
       "x-handshake-action": "website_scale_recipe",
       "output_schema": {
@@ -61,7 +62,8 @@
       "x-handshake-actions": [
         "website_scale_recipe"
       ]
-    }
+    },
+    { "name": "website_scale_recipe", "toolbox": "website_scale_recipe" }
   ],
   "link_slots": {
     "handshake_validator": {

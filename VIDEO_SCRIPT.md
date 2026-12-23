@@ -1,24 +1,14 @@
-
 # Handshake walkthrough
 
-**Target length** · About 90 seconds with time for browser actions. Read only the quoted lines.
+Record the words below in your own voice. The walkthrough runs 72 seconds. The count treats each hyphenated number as two spoken words.
 
-**0:00–0:14 · Open Handshake in the browser**
+| Start | End | What the screen shows | Exact words to say | Words |
+| --- | --- | --- | --- | ---: |
+| 0:00 | 0:12 | Start on QuickBulk's stopped result. Show 25 kg and the 30.00 USD advertised price. | Handshake stops my agent from asking the cheaper site for a quote. I need twenty-five kilos of flour. This site says thirty dollars. | 24 |
+| 0:12 | 0:25 | Point to the missing instructions, then the payment and messaging declarations. | Here's why. It leaves out what its agent should do. I only want a price, but it can also take money and send messages. | 24 |
+| 0:25 | 0:40 | Show NorthMill's request details. Select **Approve quote request** and show the 45.00 USD quote. | I let my agent ask the other site for a quote. It comes back at forty-five dollars. Both sites and prices are made up. | 25 |
+| 0:40 | 0:51 | Scroll to the call receipt. Hold on the destination, approval, and stopped supplier. | I check the receipt. It shows what I approved, where my agent sent the request, and which call it stopped. | 20 |
+| 0:51 | 1:02 | Show a report in Verify, a saved site in Directory, and the Trail Planner trace in Peer calls. | I check other sites, save them to a list, and watch one agent ask another for help. | 17 |
+| 1:02 | 1:12 | Show the **Command line and CI** section of the README, with the terminal command and GitHub Action example. | I made the same checks into a tool. You can run it on your computer or in GitHub. | 18 |
 
-> When an agent finds a new website, how does it tell what that site can do? I built Handshake to make that first check easier for people and agents.
-
-**0:14–0:36 · Verify Field Units, point to the report, save it**
-
-> I’ll start with Field Units. Handshake reads the site’s published files and checks them against the Open Agentic Web spec. Findings point to the exact field and spec section. I can also see what the site says its agents do. The score tells me how the files checked out. I’d still want to verify who runs the site and how it behaves.
-
-**0:36–0:49 · Search the directory**
-
-> I’ll save Field Units and ask which site can convert miles to kilometers. The directory finds it locally, and I can export the list.
-
-**0:49–1:10 · Run the Field Units peer and approve the read**
-
-> Now I’ll call Field Units. Here’s the read action and exactly what it receives. I’ll approve it. Five miles comes back as 8.04672 kilometers. You can see the network and the action in the receipt. This runs in the browser without a model key.
-
-**1:10–1:30 · Open Batch Kitchen and call Handshake’s validator**
-
-> It works in the other direction, too. Batch Kitchen can call Handshake’s validator with its own publication and get a report back. The validator, fixtures and demo sites are open source, so other teams can use them to check their own agent sites.
+**Total spoken words** 128

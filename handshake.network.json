@@ -34,7 +34,9 @@
       "tools": [
         "inspector",
         "directory",
-        "handshake"
+        "handshake",
+        "website_validate_network",
+        "website_validate_publication"
       ],
       "x-handshake-action": "website_validate_network",
       "output_schema": {
@@ -65,7 +67,7 @@
         }
       },
       "instructions": "Call website_inspect_publication with the target URL. List what each published agent can do in one short line, then list the returned risk signals with their evidence. If there are none, say no risky declarations were found, which is not proof of safety.",
-      "tools": [],
+      "tools": ["website_inspect_publication"],
       "x-handshake-action": "website_inspect_publication",
       "output_schema": {
         "type": "object"
@@ -94,7 +96,7 @@
         }
       },
       "instructions": "Call website_search_directory with the capability the visitor needs. Offer only saved entries that were returned. If nothing matches, say the directory is empty or has no match and suggest checking a site first.",
-      "tools": [],
+      "tools": ["website_search_directory"],
       "x-handshake-action": "website_search_directory",
       "output_schema": {
         "type": "array"
@@ -130,13 +132,19 @@
       "tools": [
         "unit_demo",
         "recipe_demo",
-        "trail_demo"
+        "trail_demo",
+        "website_call_peer"
       ],
       "x-handshake-action": "website_call_peer",
       "x-handshake-actions": [
         "website_call_peer"
       ]
-    }
+    },
+    { "name": "website_validate_network", "toolbox": "website_validate_network" },
+    { "name": "website_validate_publication", "toolbox": "website_validate_publication" },
+    { "name": "website_inspect_publication", "toolbox": "website_inspect_publication" },
+    { "name": "website_search_directory", "toolbox": "website_search_directory" },
+    { "name": "website_call_peer", "toolbox": "website_call_peer" }
   ],
   "link_slots": {
     "unit_demo": {
