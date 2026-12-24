@@ -26,10 +26,10 @@ Some hosts block browsers from reading their files across origins, so Verify als
 
 ## Accomplishments
 
-All 107 Node tests pass. We ran Handshake on all 290 sites in the challenge directory and found a serious mistake of our own. It reported errors on 174 sites that pass the organizers' files-only check, mostly because it treated toolbox tools as agents. We corrected the rules against that list. On the same saved files, the two checkers now agree on every pass or fail verdict. [Survey report](https://github.com/tqthinh704/handshake-agentic-web/blob/main/docs/survey.md)
+All 119 Node tests pass. We also ran the page with an open model on our own computer (qwen3:14b). Asked which contests close soonest, Handshake called another team's live site, that site's agent read its own board, and the answer came back with dates and links. The same runs showed that model-driven calls to our own demo partners always failed, which our tests had missed. We fixed that too. We ran Handshake on all 290 sites in the challenge directory and found a serious mistake of our own. It reported errors on 174 sites that pass the organizers' files-only check, mostly because it treated toolbox tools as agents. We corrected the rules against that list. On the same saved files, the two checkers now agree on every pass or fail verdict. [Survey report](https://github.com/tqthinh704/handshake-agentic-web/blob/main/docs/survey.md)
 
 ## What's next
 
-Host the supplier sites on separate origins and test calls from independent runtimes. Track changes in what a site declares between checks.
+Host the supplier sites on separate origins. Track changes in what a site declares between checks.
 
 [Live demo](https://tqthinh704.github.io/handshake-agentic-web/) · [Source code](https://github.com/tqthinh704/handshake-agentic-web)

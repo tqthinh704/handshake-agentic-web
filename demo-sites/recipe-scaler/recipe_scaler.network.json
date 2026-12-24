@@ -67,7 +67,7 @@
   ],
   "link_slots": {
     "handshake_validator": {
-      "description": "Published demo peer link"
+      "description": "Ask Handshake to validate an agentic site URL or published network JSON. Send the URL or JSON in the request field."
     }
   }
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { parseConversion, parseTarget, scriptedReply } from "../chat.mjs";
+import { formatChatSteps, parseConversion, parseTarget, scriptedReply } from "../chat.mjs";
 import { localActions } from "../actions.mjs";
 import { operation, runNetwork } from "../runtime.mjs";
 import { complete } from "../transport.mjs";
@@ -14,6 +14,12 @@ test("scripted parsing reads URLs and conversions", () => {
   assert.equal(parseTarget("try https://a.example/x."), "https://a.example/x");
   assert.deepEqual(parseConversion("Ask a partner to convert 5 miles to km"), { value: 5, from: "mi", to: "km" });
   assert.equal(parseConversion("hello"), null);
+});
+
+test("chat lists each step once with a count in first-seen order", () => {
+  assert.equal(formatChatSteps(["handshake", "unit_demo", "handshake", "unit_demo", "unit_converter"]),
+    "handshake (×2) → unit_demo (×2) → unit_converter");
+  assert.equal(formatChatSteps([]), "");
 });
 
 test("scripted reply reports score, agents and limits", async () => {

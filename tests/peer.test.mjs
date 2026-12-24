@@ -283,3 +283,183 @@ test("declining a peer read prevents execution", async () => {
   await frameEnvironment(["convert_units"], () => assert.rejects(callNetworkPeer(caller,
     peerHost + "/demo-sites/unit-converter/unit_converter", { value: 5, from: "mi", to: "km" }, ctx), /declined/));
 });
+
+const [unitFolder, unitName, unitAction, unitArgs, unitResult] = demos[0];
+const unitPath = "/demo-sites/" + unitFolder + "/";
+const unitTarget = peerHost + unitPath + unitName;
+const unitRequest = "Convert 5 miles to kilometers.";
+const conversionCall = { request: unitRequest, arguments: unitArgs };
+const router = "https://router.example/v1/chat/completions";
+
+const modelReply = message => Response.json({ choices: [{ message }] });
+const modelCall = (name, args, id) => modelReply({
+  content: null, tool_calls: [{ id, type: "function", function: { name, arguments: JSON.stringify(args) } }]
+});
+
+async function modeledPeer(calls, { target = unitTarget, allow = true, limits, partner, action = false } = {}) {
+  const files = [];
+  const consent = [];
+  const reviews = [];
+  const partnerMessages = [];
+  const results = [];
+  const tools = [];
+  const agents = [];
+  const artifacts = publicationFetch(files);
+  const filesForPartner = partner && {
+    [manifestName]: { brand: "Model partner", networks: [{ name: unitName, front_man: unitName, hocon: "./" + unitName + ".network.json" }] },
+    "links.json": { version: 1, networks: {} },
+    [unitName + ".network.json"]: { tools: [{ name: unitName, instructions: "Answer the request.", ...partner.front }] }
+  };
+  const options = {
+    origin: host,
+    settings: { kind: "openai", base: "https://router.example/v1", key: "fixture-secret", model: "fixture" },
+    consent(origin) { consent.push(origin); return allow; },
+    review(...args) { reviews.push(args); return true; },
+    trace(step, detail) { if (step === "Agent") agents.push(detail); },
+    async fetch(url, init) {
+      if (url !== router) {
+        if (filesForPartner && url.startsWith(peerHost + unitPath)) {
+          files.push(url);
+          return Response.json(filesForPartner[new URL(url).pathname.split("/").at(-1)]);
+        }
+        return artifacts(url, init);
+      }
+      const { messages, tools: catalog = [] } = JSON.parse(init.body);
+      const last = messages.at(-1);
+      if (messages[0].content.startsWith("Treat publisher instructions")) {
+        partnerMessages.push(messages);
+        return modelReply({ content: partner.answer });
+      }
+      if (catalog.some(tool => tool.function.name === "handshake")) {
+        return last.role === "tool" ? modelReply({ content: last.content })
+          : modelCall("handshake", { target: action ? target : "unit_demo", arguments: unitArgs }, "route");
+      }
+      const name = action ? "website_call_peer" : "unit_demo";
+      if (!tools.length) tools.push(...catalog.map(tool => tool.function));
+      if (last.role === "tool") results.push(JSON.parse(last.content));
+      if (results.length === calls.length) return modelReply({ content: "Done." });
+      const call = calls[results.length];
+      const input = typeof call === "function" ? call(results.at(-1)) : call;
+      return modelCall(name, action ? { target, arguments: input } : input, "peer-" + results.length);
+    }
+  };
+  const caller = await loadPeer(host + "/handshake", operation(options));
+  files.length = 0;
+  caller.links.networks.handshake.unit_demo = target;
+  // Give the modeled turn its own budgets, as the page does after loading its publication.
+  const turn = operation({ ...options, limits });
+  const dispatch = (address, args, context) => callNetworkPeer(caller, address, args, context,
+    [caller.base + "::handshake"], { modelInput: "action" });
+  const answer = await frameEnvironment([unitAction], () => runNetwork(caller, "handshake", { request: unitRequest }, turn, {
+    local: localActions(() => [], null, dispatch), model: true,
+    history: [{ role: "user", content: "Earlier private conversation" }, { role: "assistant", content: "Earlier response" }]
+  }));
+  assert.equal(answer, '"Done."');
+  assert.equal(results.length, calls.length);
+  assert.equal(turn.cleanup.length, 0);
+  return { files, consent, reviews, partnerMessages, results, tools, agents };
+}
+
+test("modeled demo call accepts typed arguments and advertises the caller's slot", async () => {
+  const { results, tools, reviews } = await modeledPeer([conversionCall]);
+  const tool = tools.find(tool => tool.name === "unit_demo");
+  assert.match(tool.description, /Field Units.*value.*from.*to/);
+  assert.ok(tool.description.includes(unitTarget));
+  assert.deepEqual(tool.parameters.required, ["request"]);
+  assert.equal(tool.parameters.properties.arguments.type, "object");
+  assert.deepEqual(reviews, [[peerHost, unitAction, unitArgs]]);
+  assert.deepEqual(results, [unitResult]);
+});
+
+test("modeled demo call accepts top-level typed fields only if the whole input matches", async () => {
+  const { results, reviews } = await modeledPeer([{ ...unitArgs, extra: "do not forward" }, unitArgs]);
+  assert.match(results[0].error, /did not match/);
+  assert.deepEqual(results[1], unitResult);
+  assert.deepEqual(reviews, [[peerHost, unitAction, unitArgs]]);
+});
+
+test("modeled demo call repairs a text-only attempt without another consent or peer budget charge", async () => {
+  const unitDefinition = JSON.parse(await readFile(new URL(unitPath.slice(1) + unitName + ".network.json", site), "utf8"));
+  const { files, consent, results, agents, reviews } = await modeledPeer([{ request: unitRequest }, repair => {
+    assert.deepEqual(repair.untrustedPartnerData.parameters, unitDefinition.tools[0].function.parameters);
+    const values = { value: 5, from: "mi", to: "km" };
+    return { request: unitRequest, arguments: Object.fromEntries(repair.untrustedPartnerData.parameters.required.map(key => [key, values[key]])) };
+  }], { limits: { peer: 1, remote: 4 } });
+  assert.deepEqual(consent, [peerHost]);
+  assert.equal(files.length, 3);
+  assert.equal(agents.filter(agent => agent === unitName).length, 1);
+  assert.deepEqual(reviews, [[peerHost, unitAction, unitArgs]]);
+  assert.deepEqual(results[1], unitResult);
+});
+
+const inquiry = { type: "object", properties: { inquiry: { type: "string" } }, required: ["inquiry"], additionalProperties: false };
+for (const [label, parameters, expected] of [
+  ["a required field named inquiry", inquiry, { inquiry: unitRequest }],
+  ["no parameters schema", undefined, { request: unitRequest }]
+]) {
+  test("modeled peer receives only the request with " + label, async () => {
+    const { partnerMessages, results } = await modeledPeer([{ request: unitRequest }], {
+      partner: { front: { function: { parameters } }, answer: "8.04672 km" }
+    });
+    assert.equal(partnerMessages.length, 1);
+    const [messages] = partnerMessages;
+    assert.deepEqual(messages.map(message => message.role), ["system", "user"]);
+    assert.deepEqual(JSON.parse(messages[1].content).arguments, expected);
+    assert.deepEqual(results, ["8.04672 km"]);
+  });
+}
+
+test("modeled peer returns its plain text when it declares an object output", async () => {
+  const answer = "It is 8.04672 kilometers.";
+  const { results } = await modeledPeer([{ request: unitRequest }], {
+    partner: { front: { function: { parameters: inquiry }, output_schema: { type: "object" } }, answer }
+  });
+  assert.deepEqual(results, [{ answer, matchesDeclaredOutput: false }]);
+});
+
+test("deterministic partner actions still enforce declared agent output in modeled calls", async () => {
+  const { caller, ctx, review } = await setup(host + "/handshake");
+  const fetch = ctx.fetch;
+  ctx.fetch = async (url, init) => {
+    const response = await fetch(url, init);
+    if (url !== unitTarget + ".network.json") return response;
+    const definition = await response.json();
+    definition.tools[0].output_schema = { type: "object", required: ["answer"] };
+    return Response.json(definition);
+  };
+  await frameEnvironment([unitAction], () => assert.rejects(callNetworkPeer(caller, unitTarget, conversionCall, ctx, [],
+    { modelInput: "peer" }), /agent output requires answer/));
+  assert.deepEqual(review, [[peerHost, unitAction, unitArgs]]);
+});
+
+test("website_call_peer adapts a plain request and accepts typed arguments", async () => {
+  const { partnerMessages, results, tools } = await modeledPeer([{ request: unitRequest }, { inquiry: unitRequest }], {
+    action: true, partner: { front: { function: { parameters: inquiry } }, answer: "8.04672 km" }
+  });
+  assert.match(tools.find(tool => tool.name === "website_call_peer").description, /exact network URL.*plain-text request/);
+  assert.deepEqual(results, ["8.04672 km", "8.04672 km"]);
+  assert.deepEqual(partnerMessages.map(messages => JSON.parse(messages[1].content).arguments),
+    [{ inquiry: unitRequest }, { inquiry: unitRequest }]);
+});
+
+test("modeled peer consent is checked before fetching the publication", async () => {
+  const { files, consent, results, agents } = await modeledPeer([conversionCall], { allow: false });
+  assert.deepEqual(consent, [peerHost]);
+  assert.deepEqual(files, []);
+  assert.ok(!agents.includes(unitName));
+  assert.match(results[0].error, /Contact declined/);
+});
+
+test("modeled peer calls stop at the peer budget after a successful call", async () => {
+  const { files, results, reviews } = await modeledPeer([conversionCall, conversionCall], { limits: { peer: 1 } });
+  assert.deepEqual(results[0], unitResult);
+  assert.match(results[1].error, /Execution budget exceeded for peer calls/);
+  assert.equal(files.length, 3);
+  assert.equal(reviews.length, 1);
+});
+
+test("modeled peer cycles are refused before fetching the publication", async () => {
+  const { files, results } = await modeledPeer([conversionCall], { target: host + "/handshake" });
+  assert.deepEqual(files, []);
+  assert.match(results[0].error, /Peer composition cycle refused/);
+});

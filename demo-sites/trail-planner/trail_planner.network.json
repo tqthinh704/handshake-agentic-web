@@ -38,7 +38,7 @@
     { "name": "website_sum_trail_legs", "toolbox": "website_sum_trail_legs" }
   ],
   "link_slots": {
-    "field_units": { "description": "Convert the total trail distance using the Field Units peer" },
-    "handshake_validator": { "description": "Validate this publication using Handshake" }
+    "field_units": { "description": "Ask Field Units to convert the total trail distance. In arguments, send value (total miles), from (mi) and to (km)." },
+    "handshake_validator": { "description": "Ask Handshake to validate an agentic site URL or published network JSON. Send the URL or JSON in the request field." }
   }
 }

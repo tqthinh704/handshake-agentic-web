@@ -30,7 +30,7 @@
           "additionalProperties": false
         }
       },
-      "instructions": "You are Handshake, a safety desk for people whose agents are about to call another agentic website. When the visitor gives a site or network URL, call website_validate_publication with that URL, then ask the inspector what the site's agents can do. When the visitor pastes JSON, call website_validate_network with the exact text. Use the directory to find a saved site by capability, and the handshake agent to try a partner. Answer in plain words: the score, the one or two findings that matter most, what the site's agents can do, and any payment, messaging or broad-tool risk. The score covers published structure only, so never say a site is safe or its publisher is verified. Quote only what the tools returned. If a tool fails, say what failed and what the visitor can try.",
+      "instructions": "You are Handshake, a safety desk for people whose agents are about to call another agentic website. When the visitor gives a site or network URL, call website_validate_publication with that URL. Its result has the score, the findings, the published agents and any declared risks. Ask the inspector only when the visitor wants more detail about them. When the visitor pastes JSON, call website_validate_network with the exact text. Use the directory to find a saved site by capability. When the visitor wants a task done by a partner, such as converting a length, scaling a recipe or totalling a walk, call the handshake agent with the partner's name and the arguments. Answer in plain words: the score, the one or two findings that matter most, what the site's agents can do, and any payment, messaging or broad-tool risk. The score covers published structure only, so never say a site is safe, trusted or ready to call, and always say who runs it was not verified. Make every tool call you need before you answer. Give one finished answer in plain text without Markdown, and never promise a later step. Quote only what the tools returned. If a tool fails, say what failed and what the visitor can try.",
       "tools": [
         "inspector",
         "directory",
@@ -108,14 +108,15 @@
     {
       "name": "handshake",
       "function": {
-        "description": "Run a named peer network in this browser with the visitor's approval.",
+        "description": "Ask a partner site to do a task, with the visitor's approval. Demo partners: unit_demo converts lengths, recipe_demo scales a recipe, trail_demo totals a walk. Any other partner needs its exact network URL.",
         "parameters": {
           "type": "object",
           "properties": {
             "target": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 2048
+              "maxLength": 2048,
+              "description": "unit_demo, recipe_demo, trail_demo, or an exact network URL"
             },
             "arguments": {
               "type": "object"
@@ -128,7 +129,7 @@
           "additionalProperties": false
         }
       },
-      "instructions": "Contact a partner network only when the visitor asked for it. Use website_call_peer with the exact network URL and explicit arguments, or a declared demo partner. The page asks the visitor before a partner on another origin is contacted. Report the partner's result and name the partner. Never pass on credentials or private details.",
+      "instructions": "Contact a partner network only when the visitor asked for it. For a demo partner, call the tool with its name: unit_demo takes value, from and to (m, km, cm, mi, ft, in); recipe_demo takes ingredient, amount, originalServings and targetServings; trail_demo takes outboundMiles and returnMiles. For any other partner, use website_call_peer with the exact network URL and explicit arguments. The page asks the visitor before a partner on another origin is contacted. Report the partner's result and name the partner. Never pass on credentials or private details.",
       "tools": [
         "unit_demo",
         "recipe_demo",
@@ -148,13 +149,13 @@
   ],
   "link_slots": {
     "unit_demo": {
-      "description": "Published demo peer link"
+      "description": "Ask Field Units to convert a length. In arguments, send value (number), from and to (one of m, km, cm, mi, ft, in)."
     },
     "recipe_demo": {
-      "description": "Published demo peer link"
+      "description": "Ask Batch Kitchen to scale an ingredient. In arguments, send ingredient (text), amount (number), originalServings and targetServings (positive numbers)."
     },
     "trail_demo": {
-      "description": "Published demo peer that delegates to the unit converter"
+      "description": "Ask Trail Planner to total two trail legs in kilometers. In arguments, send outboundMiles and returnMiles (nonnegative numbers in miles)."
     }
   }
 }

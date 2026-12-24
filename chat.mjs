@@ -3,6 +3,12 @@ const URL_PATTERN = /https?:\/\/[^\s<>"']+/iu;
 const UNITS = "km|cm|mi|ft|in|m";
 const NAMES = { miles: "mi", mile: "mi", kilometers: "km", kilometres: "km", kilometer: "km", feet: "ft", foot: "ft", inches: "in", inch: "in", meters: "m", metres: "m", centimeters: "cm" };
 
+export function formatChatSteps(steps) {
+  const counts = new Map();
+  for (const step of steps) counts.set(step, (counts.get(step) ?? 0) + 1);
+  return [...counts].map(([step, count]) => count > 1 ? `${step} (×${count})` : step).join(" → ");
+}
+
 export function parseConversion(message) {
   const text = message.toLowerCase().replace(/\b[a-z]+\b/gu, word => NAMES[word] ?? word);
   const match = new RegExp(String.raw`(-?\d+(?:\.\d+)?)\s*(${UNITS})\s+(?:to|in|into|as)\s+(${UNITS})\b`, "u").exec(text);

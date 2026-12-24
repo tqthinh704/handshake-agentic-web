@@ -5,7 +5,7 @@ import { inspect, loadPeer, loadPublication } from "./publication.mjs";
 import { callNetworkPeer, modelDirectory, runNetwork } from "./runtime.mjs";
 import { entryUrl, object, parsePasted, publicUrl, SPEC, sections, validateBundle } from "./validator.mjs";
 import { providerUrl } from "./transport.mjs";
-import { scriptedReply } from "./chat.mjs";
+import { formatChatSteps, scriptedReply } from "./chat.mjs";
 import { mountBakery, quoteIsWaiting, releaseWaitingQuote } from "./bakery-ui.mjs";
 
 const base = new URL("./", location.href);
@@ -29,6 +29,8 @@ let ownBundle;
 let running;
 // The bakery limit covers the time its owner takes to decide.
 const timeouts = { "bakery-status": 600000, "chat-status": 180000 };
+const timeLimit = id => id === "bakery-status" || !canInfer() ? timeouts[id] : settings.kind === "ollama" ? 900000 : 300000;
+const failure = error => error.name === "TimeoutError" ? "This took too long and stopped. Try again." : error.message || "The operation failed.";
 let conversation = [];
 
 function status(id, value, error = false) {
@@ -43,11 +45,11 @@ async function work(id, busyText, task, trace, failed) {
   let finished;
   running = new Promise(resolve => { finished = resolve; });
   status(id, busyText);
-  const ctx = browserOperation(base, id === "bakery-status" ? null : { ...settings }, trace, undefined, timeouts[id]);
+  const ctx = browserOperation(base, id === "bakery-status" ? null : { ...settings }, trace, undefined, timeLimit(id));
   try {
     await task(ctx);
   } catch (error) {
-    status(id, error.name === "TimeoutError" ? "This took too long and stopped. Try again." : error.message || "The operation failed.", true);
+    status(id, failure(error), true);
     failed?.(error);
     if (id === "peer-status") $("peer-badge").textContent = "Call failed";
   } finally {
@@ -403,18 +405,25 @@ $("chat-form").onsubmit = event => {
   $("chat-input").value = "";
   say("you", message);
   const steps = [];
-  work("chat-status", canInfer() ? "Handshake is working…" : "Checking…", async ctx => {
+  const model = canInfer();
+  work("chat-status", !model ? "Checking…" : settings.kind === "ollama" ? "Handshake is working… A model on your computer can take a few minutes." : "Handshake is working…", async ctx => {
     const bundle = await getLocal(ctx);
     const provide = (target, context) => loadPublication(target, context);
-    const invoke = (peer, args, context) => callNetworkPeer(bundle, peer, args, context, [bundle.base + "::handshake"]);
+    const invoke = (peer, args, context) => callNetworkPeer(bundle, peer, args, context, [bundle.base + "::handshake"], { modelInput: model ? "action" : undefined });
     const actions = localActions(() => records, provide, invoke);
     actions.validate_publication = {
-      description: "Fetch an agentic site by URL and return its conformance score and findings.",
+      description: "Fetch an agentic site by URL. Returns its conformance score, findings, published agents and declared risks.",
       inputSchema: validationInput,
-      execute: async ({ request }, context) => validateBundle(await provide(request, context))
+      execute: async ({ request }, context) => {
+        const target = await provide(request, context);
+        const { networks, risks } = inspect(target);
+        // One result carries the score and the declarations, so a small model needs no second call.
+        return { ...validateBundle(target), agents: networks.flatMap(net => net.agents), declaredRisks: risks,
+          notVerified: "Who runs the site and how its agents behave." };
+      }
     };
     let answer;
-    if (canInfer()) {
+    if (model) {
       answer = await runNetwork(bundle, "handshake", { request: message }, ctx, { local: actions, model: true, history: conversation });
       answer = typeof answer === "string" ? answer : JSON.stringify(answer, null, 2);
       conversation = [...conversation, { role: "user", content: message }, { role: "assistant", content: answer }].slice(-12);
@@ -426,9 +435,9 @@ $("chat-form").onsubmit = event => {
         convert: args => runNetwork(bundle, "handshake", { target: new URL(examples.unit.folder + examples.unit.name, base).href, arguments: args }, ctx, { local: actions, route: "handshake" })
       });
     }
-    say("agent", answer || "The model returned no text.", steps.length ? steps.join(" → ") : "");
+    say("agent", answer || "The model returned no text.", formatChatSteps(steps));
     status("chat-status", "");
-  }, (step, detail) => { if (["Agent", "Tool", "Action"].includes(step)) steps.push(detail.replace("website_", "")); }, error => say("agent", error.message))
+  }, (step, detail) => { if (["Agent", "Tool", "Action"].includes(step)) steps.push(detail.replace("website_", "")); }, error => say("agent", failure(error), formatChatSteps(steps)))
     .then(() => $("chat-input").focus());
 };
 

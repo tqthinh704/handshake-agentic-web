@@ -47,7 +47,11 @@ export function localActions(records, bundleProvider, peerCall) {
     ...sharedActions,
     inspect_publication: { inputSchema: lookupInput, execute: async ({ target }, ctx) => inspect(await bundleProvider(target, ctx)) },
     search_directory: { inputSchema: queryInput, execute: ({ query }) => searchDirectory(records(), query) },
-    call_peer: { inputSchema: dispatchInput, execute: ({ target, arguments: args }, ctx) => peerCall(target, args, ctx) }
+    call_peer: {
+      description: "Call a partner by its exact network URL with visitor approval. Set arguments to an object with a plain-text request field, or provide the fields required by the partner's parameters. If those parameters are returned with an input error, use them to correct the fields and retry.",
+      inputSchema: dispatchInput,
+      execute: ({ target, arguments: args }, ctx) => peerCall(target, args, ctx)
+    }
   };
 }
 

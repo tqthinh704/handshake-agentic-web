@@ -171,7 +171,7 @@ export async function complete(settings, messages, tools, ctx, stream = false) {
   const response = await (ctx.fetch ?? fetch)(url, {
     method: "POST", headers, credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
     body: JSON.stringify({ model: settings.model, messages, stream, ...(tools.length ? { tools } : {}) }),
-    signal: AbortSignal.any([ctx.signal, AbortSignal.timeout(30000)])
+    signal: AbortSignal.any([ctx.signal, AbortSignal.timeout(settings.kind === "ollama" ? 300000 : 120000)])
   });
   if (!response.ok) throw new Error("The selected provider returned HTTP " + response.status + ".");
   if (!response.headers.get("Content-Type")?.includes("text/event-stream")) {
