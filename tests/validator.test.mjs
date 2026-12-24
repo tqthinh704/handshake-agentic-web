@@ -367,7 +367,7 @@ test("model-driven peer streams tool calls and delegates with the caller router"
         assert.ok(!options.body.includes("caller-key"));
         payloads.push(JSON.parse(options.body));
         if (payloads.length === 1) return send([
-          { tool_calls: [{ index: 0, id: "internal_call", function: { name: "tool_0", arguments: "{" } }] },
+          { tool_calls: [{ index: 0, id: "internal_call", function: { name: "local", arguments: "{" } }] },
           { tool_calls: [{ index: 0, function: { arguments: "}" } }] }
         ]);
         if (payloads.length === 2) return send([{ content: "Child result" }]);
@@ -382,6 +382,7 @@ test("model-driven peer streams tool calls and delegates with the caller router"
   });
   const caller = { base: openHost + "/", manifest: { peer_policy: "open" } };
   assert.equal(await callNetworkPeer(caller, site + "/test", { request: "Delegate this" }, ctx), "Delegated: Child result");
+  assert.deepEqual(payloads[0].tools.map(tool => tool.function.name), ["local"]);
   assert.equal(payloads[2].messages.at(-1).content, '"Child result"');
   assert.ok(payloads.every(item => item.model === "tool-model" && item.stream));
 });

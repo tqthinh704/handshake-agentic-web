@@ -87,7 +87,7 @@ The directory stores up to 100 reports per browser origin. Export contains the s
 
 ## Optional model
 
-In **Model settings**, enter a browser-CORS-enabled OpenAI-compatible base URL such as `https://api.openai.com/v1`, the model ID, and the provider key. For Local Ollama, use `http://127.0.0.1:11434/v1` and the installed model’s exact ID. Set `OLLAMA_ORIGINS` to allow the Handshake origin and restart Ollama. Browser local-network rules may also require permission. If a public page cannot reach loopback, run Handshake locally. [Ollama configuration](https://docs.ollama.com/faq)
+In **Model settings**, enter a browser-CORS-enabled OpenAI-compatible base URL such as `https://api.openai.com/v1`, the model ID, and the provider key. For Local Ollama, use `http://127.0.0.1:11434/v1` and the installed model’s exact ID. Set `OLLAMA_ORIGINS` to allow the Handshake origin and restart Ollama. Ollama may load a model with a 4,096-token context by default, which is too short for long partner answers. Start it with `OLLAMA_CONTEXT_LENGTH=16384` if your computer has the memory. Browser local-network rules may also require permission. If a public page cannot reach loopback, run Handshake locally. [Ollama configuration](https://docs.ollama.com/faq)
 
 **Ask model** sends the query and brief capability summaries to the chosen provider. For a model-driven peer, the caller’s selected router also processes the peer’s instructions and invocation arguments. Choose a tool-capable model for peer tool calls. The key lives in tab-scoped `sessionStorage` and is attached only to the selected provider’s authorization header. **Clear** removes the saved settings.
 

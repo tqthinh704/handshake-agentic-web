@@ -50,7 +50,7 @@ export function localActions(records, bundleProvider, peerCall) {
     call_peer: {
       description: "Call a partner by its exact network URL with visitor approval. Set arguments to an object with a plain-text request field, or provide the fields required by the partner's parameters. If those parameters are returned with an input error, use them to correct the fields and retry.",
       inputSchema: dispatchInput,
-      execute: ({ target, arguments: args }, ctx) => peerCall(target, args, ctx)
+      execute: ({ target, arguments: args }, ctx, mode) => peerCall(target, args, ctx, mode)
     }
   };
 }

@@ -53,7 +53,7 @@ export async function bridgeTools(bundle, ctx) {
       event.source.postMessage({ protocol, type: "connect" }, url.origin, [channel.port2]);
       resolve();
     };
-    timeout = setTimeout(() => { dispose(); reject(new Error("No compatible action bridge responded.")); }, 6000);
+    timeout = setTimeout(() => { dispose(); reject(new Error("No compatible action bridge responded.")); }, 15000);
     ctx.signal.throwIfAborted();
     ctx.signal.addEventListener("abort", stop, { once: true });
     window.addEventListener("message", receive);
@@ -72,7 +72,7 @@ export async function bridgeTools(bundle, ctx) {
       description: entry.description, schema: entry.inputSchema,
       invoke: async args => {
         assertInput(entry.inputSchema, args);
-        if (!await ctx.review(url.origin, entry.name, args)) throw new Error("Read action declined.");
+        if (!await ctx.review(url.origin, entry.name, args)) throw ctx.declined("Read action declined.");
         const value = await request("execute", { name: entry.name, args, requestId: crypto.randomUUID() });
         if (entry.outputSchema !== undefined) assertInput(entry.outputSchema, value, "result");
         return value;
@@ -115,12 +115,13 @@ export async function mcpTools(descriptor, ctx) {
   if (!["2025-03-26", "2025-06-18", "2025-11-25"].includes(version)) throw new Error("Unsupported MCP protocol version.");
   await rpc("notifications/initialized", {}, true);
   const discovered = await rpc("tools/list", {});
-  return list(discovered?.tools).filter(tool => tool?.annotations?.readOnlyHint === true && (!descriptor.tools || list(descriptor.tools).includes(tool.name)))
+  return list(discovered?.tools).filter(tool => typeof tool?.name === "string" && tool.name.trim() &&
+    tool.annotations?.readOnlyHint === true && (!descriptor.tools || list(descriptor.tools).includes(tool.name)))
     .slice(0, 20).map(tool => ({
-      description: tool.description, schema: tool.inputSchema,
+      name: "mcp_" + tool.name, description: tool.description, schema: tool.inputSchema,
       invoke: async args => {
         assertInput(tool.inputSchema, args);
-        if (!await ctx.review(url.origin, tool.name, args)) throw new Error("MCP tool call declined.");
+        if (!await ctx.review(url.origin, tool.name, args)) throw ctx.declined("MCP tool call declined.");
         const result = await rpc("tools/call", { name: tool.name, arguments: args });
         if (result?.isError) throw new Error("MCP tool reported an error.");
         return result;
@@ -138,7 +139,7 @@ async function* events(response) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 512 * 1024) throw new Error("Stream exceeds its size limit.");
+      if (size > 2 * 1024 * 1024) throw new Error("Stream exceeds its size limit.");
       buffer += decoder.decode(value, { stream: true });
       let delimiter;
       while ((delimiter = /\r?\n\r?\n/u.exec(buffer))) {

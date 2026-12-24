@@ -5,7 +5,7 @@ import { inspect, loadPeer, loadPublication } from "./publication.mjs";
 import { callNetworkPeer, modelDirectory, runNetwork } from "./runtime.mjs";
 import { entryUrl, object, parsePasted, publicUrl, SPEC, sections, validateBundle } from "./validator.mjs";
 import { providerUrl } from "./transport.mjs";
-import { formatChatSteps, scriptedReply } from "./chat.mjs";
+import { chatReplyHistory, formatChatSteps, renderChatReply, runModelChat, scriptedReply } from "./chat.mjs";
 import { mountBakery, quoteIsWaiting, releaseWaitingQuote } from "./bakery-ui.mjs";
 
 const base = new URL("./", location.href);
@@ -361,11 +361,14 @@ function renderMode() {
   $("chat-key").value = settings.kind === "ollama" ? "" : settings.key;
   $("chat-mode").textContent = canInfer() ? "Live model · " + settings.model : "Scripted mode · no key";
 }
-function say(who, text, note) {
-  const item = element("li", text, who);
-  if (note) item.append(element("small", note));
-  $("chat-log").append(item);
-  $("chat-log").scrollTop = $("chat-log").scrollHeight;
+function say(item) {
+  const log = $("chat-log");
+  log.append(item);
+  if (item.offsetHeight > log.clientHeight) {
+    log.scrollTop += item.getBoundingClientRect().top - log.getBoundingClientRect().top;
+  } else {
+    log.scrollTop = log.scrollHeight;
+  }
 }
 const prompts = {
   unit: () => "Is " + new URL(examples.unit.folder, base).href + " safe to call?",
@@ -403,13 +406,14 @@ $("chat-form").onsubmit = event => {
   if (!message) return;
   if (running && !quoteIsWaiting()) { status("chat-status", "Another operation is in progress."); return; }
   $("chat-input").value = "";
-  say("you", message);
+  say(element("li", message, "you"));
   const steps = [];
   const model = canInfer();
   work("chat-status", !model ? "Checking…" : settings.kind === "ollama" ? "Handshake is working… A model on your computer can take a few minutes." : "Handshake is working…", async ctx => {
     const bundle = await getLocal(ctx);
     const provide = (target, context) => loadPublication(target, context);
-    const invoke = (peer, args, context) => callNetworkPeer(bundle, peer, args, context, [bundle.base + "::handshake"], { modelInput: model ? "action" : undefined });
+    const invoke = (peer, args, context, mode = model ? "action" : undefined) =>
+      callNetworkPeer(bundle, peer, args, context, [bundle.base + "::handshake"], { modelInput: mode });
     const actions = localActions(() => records, provide, invoke);
     actions.validate_publication = {
       description: "Fetch an agentic site by URL. Returns its conformance score, findings, published agents and declared risks.",
@@ -422,22 +426,22 @@ $("chat-form").onsubmit = event => {
           notVerified: "Who runs the site and how its agents behave." };
       }
     };
-    let answer;
+    let reply;
     if (model) {
-      answer = await runNetwork(bundle, "handshake", { request: message }, ctx, { local: actions, model: true, history: conversation });
-      answer = typeof answer === "string" ? answer : JSON.stringify(answer, null, 2);
-      conversation = [...conversation, { role: "user", content: message }, { role: "assistant", content: answer }].slice(-12);
+      reply = await runModelChat(message, bundle, ctx, { local: actions, history: conversation });
+      conversation = [...conversation, { role: "user", content: message }, { role: "assistant", content: chatReplyHistory(reply) }].slice(-12);
     } else {
-      answer = await scriptedReply(message, {
+      const text = await scriptedReply(message, {
         validate: request => runNetwork(bundle, "handshake", { request }, ctx, { local: actions, action: "website_validate_publication" }),
         inspect: target => runNetwork(bundle, "handshake", { target }, ctx, { local: actions, route: "inspector" }),
         search: query => runNetwork(bundle, "handshake", { query }, ctx, { local: actions, route: "directory" }),
         convert: args => runNetwork(bundle, "handshake", { target: new URL(examples.unit.folder + examples.unit.name, base).href, arguments: args }, ctx, { local: actions, route: "handshake" })
       });
+      reply = { text };
     }
-    say("agent", answer || "The model returned no text.", formatChatSteps(steps));
+    say(renderChatReply(reply, formatChatSteps(steps)));
     status("chat-status", "");
-  }, (step, detail) => { if (["Agent", "Tool", "Action"].includes(step)) steps.push(detail.replace("website_", "")); }, error => say("agent", failure(error), formatChatSteps(steps)))
+  }, (step, detail) => { if (["Agent", "Tool", "Action"].includes(step)) steps.push(detail); }, error => say(renderChatReply({ text: failure(error) }, formatChatSteps(steps))))
     .then(() => $("chat-input").focus());
 };
 

@@ -1,5 +1,5 @@
 
-import { MAX_JSON, entryUrl, isAgent, isToolboxTool, list, object, peerAddress, pointerToken, publicUrl, validateBundle } from "./validator.mjs";
+import { MAX_JSON, entryUrl, isAgent, isToolboxTool, list, object, own, peerAddress, pointerToken, publicUrl, validateBundle } from "./validator.mjs";
 
 export async function readBody(response, limit = MAX_JSON) {
   const reader = response.body?.getReader();
@@ -117,6 +117,78 @@ export async function loadPublication(input, env) {
   }
 }
 
+const prototypeKeys = new Set(["__proto__", "constructor", "prototype"]);
+
+export function publicationText(net, { strict = false } = {}) {
+  const { replacement_strings: strings, replacement_values: values } = net?.commondefs ?? {};
+  let remaining = 128000;
+  const lookup = (map, key) => !prototypeKeys.has(key) && own(map, key) ? map[key] : undefined;
+  function overflow(original) {
+    if (strict) throw new Error("Published text replacements exceed the size limit.");
+    remaining = 0;
+    return original;
+  }
+
+  function expand(value) {
+    if (typeof value !== "string") return value;
+    // Exact values take precedence. Neither kind of replacement is expanded again.
+    const exact = lookup(values, value);
+    if (exact !== undefined) {
+      let size = typeof exact === "string" ? exact.length : 0;
+      for (const line of list(exact)) {
+        if (typeof line !== "string") return exact;
+        size += line.length + 1;
+        if (size > remaining) return overflow(value);
+      }
+      if (size > remaining) return overflow(value);
+      remaining -= size;
+      return exact;
+    }
+
+    const parts = [];
+    let start = 0;
+    let size = 0;
+    for (const match of value.matchAll(/\{([A-Za-z0-9_]+)\}/gu)) {
+      const replacement = lookup(strings, match[1]);
+      if (replacement === undefined || (replacement !== null && typeof replacement === "object")) continue;
+      const text = String(replacement);
+      size += match.index - start + text.length;
+      if (size > remaining) return overflow(value);
+      if (match.index > start) parts.push(value.slice(start, match.index));
+      if (text) parts.push(text);
+      start = match.index + match[0].length;
+    }
+    if (!start) return value;
+    size += value.length - start;
+    if (size > remaining) return overflow(value);
+    remaining -= size;
+    parts.push(value.slice(start));
+    return parts.join("");
+  }
+
+  function description(value) {
+    const text = expand(value);
+    return typeof text === "string" ? text : undefined;
+  }
+  function schemaDescriptions(schema, depth = 0) {
+    if ((!object(strings) && !object(values)) || !object(schema) || depth > 24) return schema;
+    const result = { ...schema };
+    if (typeof schema.description === "string") result.description = description(schema.description);
+    if (object(schema.properties)) {
+      result.properties = Object.fromEntries(Object.entries(schema.properties)
+        .map(([key, value]) => [key, schemaDescriptions(value, depth + 1)]));
+    }
+    for (const key of ["items", "additionalProperties"]) {
+      if (own(schema, key)) result[key] = schemaDescriptions(schema[key], depth + 1);
+    }
+    return result;
+  }
+  return {
+    description, schemaDescriptions,
+    instructions: value => Array.isArray(value) ? value.map(expand) : expand(value)
+  };
+}
+
 export function inspect(bundle) {
   const { manifest, standalone, definitions, selected, base } = bundle;
   const wording = value => typeof value === "string" && value.trim() ? value : "";
@@ -126,19 +198,6 @@ export function inspect(bundle) {
   const entries = standalone !== undefined ? [[{ name: "Standalone network" }, standalone]]
     : list(manifest?.networks).filter(entry => wording(entry?.name) && (!selected || selected === entry.name))
       .map(entry => [entry, Object.hasOwn(definitions ?? {}, entry.name) ? definitions[entry.name] : null]);
-  const networks = entries.map(([entry, net]) => ({
-    name: entry.name,
-    address: address(entry),
-    description: wording(net?.metadata?.description) || wording(entry.description),
-    tags: [...list(entry.tags), ...list(net?.metadata?.tags)].filter(tag => typeof tag === "string"),
-    agents: list(net?.tools).filter(agent => isAgent(agent) && wording(agent.name)).map(agent => ({
-      name: agent.name, front: agent.name === entry.front_man,
-      description: wording(agent.function?.description) || wording(agent.description),
-      tools: [...new Set([...list(agent.tools), ...list(agent["x-handshake-actions"])])]
-        .map(tool => wording(tool) || wording(tool?.url) || "Unknown tool")
-    }))
-  }));
-  const label = typeof manifest?.brand === "string" ? manifest.brand : networks[0]?.name || "Agent site";
   const risks = [];
   const flags = [
     ["Payment", /\b(pay now|payments?|checkout|purchase|charge (?:a )?card|place (?:an? )?order|refund)\b/i],
@@ -146,18 +205,23 @@ export function inspect(bundle) {
     ["Unbounded tools", /\b(unbounded|arbitrary commands?|arbitrary tools?|unrestricted|execute_shell)\b/i]
   ];
   const evidence = [];
-  function capture(where, path, value) {
-    if (wording(value)) evidence.push({ where, path, value });
+  function capture(where, path, value, expanded = value) {
+    const variants = [...new Set([expanded, value].filter(wording))];
+    if (variants.length) evidence.push({ where, path, variants });
   }
-  for (const [entry, net] of entries) {
+  const networks = entries.map(([entry, net]) => {
+    const { description } = publicationText(net);
     const root = standalone !== undefined ? "/network" : "/definitions/" + pointerToken(entry.name);
+    const agents = [];
     list(net?.tools).forEach((agent, i) => {
       if (!wording(agent?.name)) return;
       const path = root + "/tools/" + i;
       capture(agent.name, path + "/name", agent.name);
       if (isToolboxTool(agent) && agent.toolbox !== agent.name) capture(agent.name, path + "/toolbox", agent.toolbox);
-      capture(agent.name, path + "/function/description", agent.function?.description);
-      capture(agent.name, path + "/description", agent.description);
+      const functionDescription = description(agent.function?.description);
+      const agentDescription = description(agent.description);
+      capture(agent.name, path + "/function/description", agent.function?.description, functionDescription);
+      capture(agent.name, path + "/description", agent.description, agentDescription);
       for (const key of ["tools", "x-handshake-actions"]) {
         list(agent[key]).forEach((tool, j) => {
           const slot = path + "/" + key + "/" + j;
@@ -168,14 +232,28 @@ export function inspect(bundle) {
           }
         });
       }
+      if (isAgent(agent)) agents.push({
+        name: agent.name, front: agent.name === entry.front_man,
+        description: wording(functionDescription) || wording(agentDescription),
+        tools: [...new Set([...list(agent.tools), ...list(agent["x-handshake-actions"])])]
+          .map(tool => wording(tool) || wording(tool?.url) || "Unknown tool")
+      });
     });
-  }
+    return {
+      name: entry.name, address: address(entry), agents,
+      description: wording(description(net?.metadata?.description)) || wording(description(entry.description)),
+      tags: [...list(entry.tags), ...list(net?.metadata?.tags)].filter(tag => typeof tag === "string")
+    };
+  });
+  const label = typeof manifest?.brand === "string" ? manifest.brand : networks[0]?.name || "Agent site";
   list(manifest?.actions?.agentTools).forEach((action, i) => {
     if (wording(action)) capture("Manifest action " + action, "/manifest/actions/agentTools/" + i, action);
   });
   const declarations = [];
   for (const [flag, pattern] of flags) {
-    const hits = evidence.filter(({ value }) => pattern.test(value.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ")));
+    const hits = evidence.map(({ path, where, variants }) => ({
+      path, where, value: variants.find(value => pattern.test(value.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ")))
+    })).filter(hit => hit.value !== undefined);
     declarations.push(...hits.map(({ path, value }) => ({ flag, path, value })));
     if (hits.length) risks.push({ flag, evidence: [...new Set(hits.map(hit => hit.where))].join(", ") });
   }

@@ -56,7 +56,7 @@
     <section id="ask" class="section" aria-labelledby="ask-title" tabindex="-1">
       <div class="section-heading"><div><p class="eyebrow">ASK THE AGENTS</p><h2 id="ask-title">Ask before you trust a site</h2></div><span class="badge" id="chat-mode">Scripted mode · no key</span></div>
       <div class="panel chat" id="chat">
-        <ol id="chat-log" class="chat-log" aria-live="polite" aria-label="Conversation"></ol>
+        <ol id="chat-log" class="chat-log" aria-live="polite" aria-relevant="additions" aria-label="Conversation"></ol>
         <div class="examples" role="group" aria-label="Example questions"><button type="button" class="chip" data-ask="unit">Is Field Units safe to call?</button><button type="button" class="chip" data-ask="trail">What can Trail Planner do?</button><button type="button" class="chip" data-ask="convert">Ask a partner: 5 mi in km</button></div>
         <form id="chat-form">
           <label for="chat-input">Message Handshake</label>
@@ -147,7 +147,7 @@
     <h2 id="settings-title">Model settings</h2>
     <p id="settings-help" class="help">Model requests include the prompts and, where needed, directory summaries or peer instructions. <span id="settings-target"></span></p>
     <form id="settings-form">
-      <label for="provider-kind">Provider type</label><select id="provider-kind"><option value="openai">OpenAI-compatible</option><option value="ollama">Local Ollama</option></select>
+      <label for="provider-kind">Provider type</label><select id="provider-kind"><option value="openai">OpenAI-compatible</option><option value="ollama">Local Ollama</option></select><p class="help">With Ollama, long partner answers are cut. A context length of 16,384 or more works best.</p>
       <label for="provider-base">Provider base URL</label><input id="provider-base" type="url" maxlength="500" required>
       <label for="model">Model ID</label><input id="model" maxlength="200" required>
       <div id="key-field"><label for="key">API key</label><input id="key" type="password" autocomplete="off" maxlength="2048" aria-describedby="settings-target"></div>

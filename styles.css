@@ -125,11 +125,15 @@ dialog::backdrop { background: #030a0ccc; }
 dialog p, dialog pre { overflow-wrap: anywhere; }
 dialog .buttons { margin-top: .95rem; }
 .demo { padding: 3rem 0; }.demo .panel { margin-top: 1.45rem; max-width: 42rem; }
-.chat-log { list-style: none; margin: 0 0 .9rem; padding: 0; display: grid; gap: .7rem; max-height: 26rem; overflow: auto; }
+.chat-log { list-style: none; margin: 0 0 .9rem; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; max-height: 26rem; overflow: auto; }
 .chat-log:empty { display: none; }
-.chat-log li { max-width: min(46rem, 92%); padding: .7rem .9rem; border-radius: .7rem; background: var(--depth); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-log > li { min-width: 0; max-width: min(46rem, 92%); padding: .7rem .9rem; border-radius: .7rem; background: var(--depth); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-log .you { justify-self: end; background: #203a31; border-color: #3c6a57; }
 .chat-log small { display: block; color: var(--muted); font: .78rem/1.5 var(--mono); margin-top: .45rem; }
+.chat-answer h3 { margin: 0; font-size: 1rem; }
+.chat-log p { margin: .45rem 0 0; }
+.chat-answer + .chat-answer, .chat-answer + .chat-failure { border-top: 1px solid var(--line); margin-top: .65rem; padding-top: .65rem; }
+.chat-log .chat-failure:first-child { margin-top: 0; }
 .key-row { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .link { background: none; border: 0; padding: 0; min-height: 0; color: var(--signal); text-decoration: underline; font: inherit; }
 .link:hover { background: none; color: #cbfada; }
